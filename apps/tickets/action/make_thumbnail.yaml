@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The thumbnail of one image (goal 6): the uploader on their own confirmed draft,
+# the admin on any image. Only ever run explicitly: the editor calls it right after
+# confirm_upload, the desktop has it as a row action.
+# image_db's rule is lifted for this action; the body checks who may.
+kind: script
+label: Make thumbnail
+params:
+  id: { type: string }
+body: |
+  import "images" as images;
+  let id = args.id;
+  let db = table("image_db");
+  let img = db.get(id);
+  if img == () { fail("No such draft"); }
+  if !session.is_admin {
+    let me = images::uid_of(session.uid);
+    // Someone else's draft, or an image already attached, is not a draft of yours.
+    if img.created_by != me || img.ticket_id != () { fail("No such draft"); }
+  }
+  if img.state == "pending" { fail("The upload isn't confirmed yet"); }
+  // The thumbnail is made over a second copy of the original, in the run's temp dir.
+  let input = db.action("save_to_file", #{ id: id, column: "content" });
+  let output = db.action("save_to_file", #{ id: id, column: "content" });
+  try {
+    actions.render_thumbnail(#{ input: input, output: output });
+  } catch (e) {
+    let error = `${e}`;
+    db.patch(id, #{ state: "failed", error: error });
+    return #{ id: id, state: "failed", error: error };
+  }
+  let stored = db.action("put_file", #{ id: id, column: "thumb_content", path: output });
+  db.patch(id, #{ state: "ready", thumb_size: stored.size, error: () });
+  // The editor shows the thumbnail at once. The thumbnail is stored either way; a
+  // URL that can't be signed (no file route) comes back as `thumb_url_error`, not as
+  // a failed run.
+  let out = #{ id: id, state: "ready", thumb_size: stored.size, thumb_url: () };
+  try {
+    out.thumb_url = db.action("get_url", #{ id: id, column: "thumb_content" });
+  } catch (e) {
+    out.thumb_url_error = `${e}`;
+  }
+  out

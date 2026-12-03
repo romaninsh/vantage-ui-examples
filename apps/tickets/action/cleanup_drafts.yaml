@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The admin's clean-up (goal 10): drafts older than 5 minutes (short on purpose, for
+# testing) are deleted. Each draft is one row with its bytes, so each delete is
+# whole on its own; a draft that can't be deleted is reported and the rest go on.
+kind: script
+label: Clean up drafts
+icon: Eraser
+body: |
+  if !(session.is_desktop() || session.is_admin) { fail("Only an admin cleans up drafts"); }
+  let cutoff = now().add_minutes(-5);
+  let image_rows = table("image_db");
+  let old = image_rows.where("ticket_id", "is", null()).where("created_at", "<", cutoff).list();
+  let deleted = 0;
+  let failed = [];
+  for img in old {
+    try {
+      image_rows.delete(img.id);
+      deleted += 1;
+    } catch (e) {
+      failed.push(`${img.name}: ${e}`);
+    }
+  }
+  if deleted > 0 || failed.len() > 0 {
+    notify(`Deleted ${deleted} old drafts` + if failed.len() > 0 { `; ${failed.len()} failed` } else { "" });
+  }
+  #{ deleted: deleted, failed: failed }

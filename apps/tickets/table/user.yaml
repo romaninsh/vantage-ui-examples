@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The identity table. Only the desktop's own session opens it (add people, reset a
+# password); web and API sessions reach it through the session built-ins alone.
+# Pages and relations read people through `person`.
+datasource: app
+table: app_user
+title: User
+columns:
+  id: { type: int, flags: [id, auto] }
+  name: { type: string, flags: [title, mandatory, searchable] }
+  login: { type: string, flags: [mandatory, searchable] }
+  password_hash: { type: string, flags: [hidden] }
+  is_admin: { type: bool, default: false }

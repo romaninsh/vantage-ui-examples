@@ -1,0 +1,12 @@
+.env
+.env.*
+.agents
+.claude
+.git
+tests
+web/*/node_modules
+web/*/dist
+web/*/e2e
+web/*/test
+web/*/screenshots
+web/*/schema.json

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# ImageMagick through scripts/thumbnail, which picks where it runs: the composer stack's
+# `tickets-magick` container on the desktop (docker cp + exec; the docker CLI's context
+# lives under $HOME, which the child keeps), a local `magick`/`convert` in the cloud
+# image. One datasource for both; nothing to switch per profile.
+type: cmd
+description: ImageMagick thumbnails (scripts/thumbnail)
+command: ./scripts/thumbnail

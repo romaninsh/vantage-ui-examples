@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Members
+body:
+  - kind: binder
+    name: members
+    observe: ticket_member
+    params:
+      default_sort: { column: ticket_id, direction: asc }
+      columns:
+        ticket.title: { label: Ticket }
+        user.name: { label: User }

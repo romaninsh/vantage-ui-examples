@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The editor's own drafts' URLs again, after a reload (ADR 0022). Read through
+# `draft_image`, whose rule is the caller's own drafts only: any other id (another
+# user's draft, an attached image, an unknown id) refuses the whole call.
+# Returns #{ drafts: [#{ id, url, thumb_url }] }.
+kind: script
+label: Draft URLs
+params:
+  ids: { type: array }
+body: |
+  if args.ids == () || args.ids.len() == 0 { return #{ drafts: [] }; }
+  if args.ids.len() > 100 { fail("Ask for at most 100 drafts at a time"); }
+  let drafts = table("draft_image");
+  let found = #{};
+  for d in drafts.where("id", "in", args.ids).list() { found[d.id] = d; }
+  for id in args.ids {
+    if !found.contains(id) { fail("No such draft"); }
+  }
+  let out = [];
+  for id in args.ids {
+    let d = found[id];
+    let thumb = if d.thumb_size == () { () } else {
+      drafts.action("get_url", #{ id: id, column: "thumb_content" })
+    };
+    let url = if d.state == "pending" { () } else {
+      drafts.action("get_url", #{ id: id, column: "content" })
+    };
+    out.push(#{ id: id, url: url, thumb_url: thumb });
+  }
+  #{ drafts: out }

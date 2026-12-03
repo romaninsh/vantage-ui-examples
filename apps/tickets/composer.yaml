@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      # 5432-5435 are taken on this machine; the app rewrites postgres:5432 to this port.
+      - "127.0.0.1:5446:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  # ImageMagick, idle, with the logo baked in. The `magick` cmd table copies the
+  # original in with `docker cp`, runs `docker exec tickets-magick magick ...` and
+  # copies the thumbnail out, so no host folder has to be shared with the engine's VM
+  # (Colima shares only the home folder; the desktop's temp dir is outside it).
+  tickets-magick:
+    build:
+      context: .
+      dockerfile: docker/magick/Dockerfile
+    container_name: tickets-magick
+    entrypoint: ["sleep", "infinity"]
+
+volumes:
+  pg-data:

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Step 2 of an upload: the browser's PUT is done. The bytes must be the size the
+# editor announced and an image of the announced type; then the draft is `uploaded`.
+# image_db's rule is lifted for this action: the body touches only the caller's own
+# draft.
+kind: script
+label: Confirm upload
+params:
+  id: { type: string }
+body: |
+  import "images" as images;
+  let me = images::uid_of(session.uid);
+  let images_db = table("image_db");
+  let img = images_db.get(args.id);
+  if img == () || img.ticket_id != () || img.created_by != me { fail("No such draft"); }
+  if img.state != "pending" { fail(`This draft is already ${img.state}`); }
+  let head = images_db.action("head", #{ id: args.id, column: "content" });
+  if head == () { fail("Nothing was uploaded for this draft yet"); }
+  if head.size != img.size {
+    fail(`The upload is ${head.size} bytes, not the ${img.size} announced`);
+  }
+  if images::sniff(img.content) != img.content_type {
+    fail(`The upload isn't a ${img.content_type} image`);
+  }
+  images_db.patch(args.id, #{ state: "uploaded" });
+  #{ id: args.id, size: head.size }

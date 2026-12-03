@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The API's view of image_db: the caller's own drafts and nothing else. The
+# `drafts` entity serves it by id only (`list: false`), so the editor follows its
+# drafts' state live, and an attached image never comes back through it (goal 7).
+# Read-only: the upload actions write image_db.
+datasource: app
+table: image_db
+title: Draft image
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  content_type: { type: string }
+  ticket_id: { type: int }
+  state: { type: string, enum: [pending, uploaded, ready, failed] }
+  error: { type: string }
+  created_by: { type: int }
+  created_at: { type: timestamp }
+  size: { type: bytes }
+  thumb_size: { type: bytes }
+  # Binary so draft_urls can sign through this key: a draft's URLs are read through
+  # the draft rule, never image_db's.
+  content: { type: binary }
+  thumb_content: { type: binary }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+invariants:
+  id:
+    script: |
+      table.where("ticket_id", "is", null());
+      table.where("created_by", parse_int(session.uid));

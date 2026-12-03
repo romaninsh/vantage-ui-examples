@@ -1,0 +1,8 @@
+# Who the access cases run as: each signs in through the real `sign_in` action.
+# Seeded by tests/seed.sql; every password is flags-demo-pw.
+admin:
+  ada: { sign_in: { action: sign_in, params: { login: ada, password: flags-demo-pw } } }
+user:
+  ben: { sign_in: { action: sign_in, params: { login: ben, password: flags-demo-pw } } }
+  cleo: { sign_in: { action: sign_in, params: { login: cleo, password: flags-demo-pw } } }
+  dan: { sign_in: { action: sign_in, params: { login: dan, password: flags-demo-pw } } }

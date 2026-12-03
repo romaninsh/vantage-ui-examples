@@ -1,0 +1,76 @@
+# Thumbnails (spec §17 goal 6): make_thumbnail copies the original out of the row,
+# has ImageMagick resize it and stamp the logo, and stores the result in
+# thumb_content. A scenario can't run docker, so render_thumbnail is stubbed: the
+# stub leaves the output file as make_thumbnail made it, a copy of the original, so
+# the "thumbnail" here is the original's 228 bytes.
+fixtures: tickets
+vars:
+  uploaded: { record: image_db, id: "019a0000-0000-7000-8000-0000000000b6" }
+  pending:  { record: image_db, id: "019a0000-0000-7000-8000-0000000000b1" }
+  cleo_img: { record: image_db, id: "019a0000-0000-7000-8000-0000000000c1" }
+  attached: { record: image_db, id: "019a0000-0000-7000-8000-0000000000a1" }
+
+scenarios:
+  thumbnail:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    stub:
+      render_thumbnail: { ok: true }
+    steps:
+      - step: Ben's editor asks for the thumbnail right after confirming the upload
+        do: { action: make_thumbnail, args: { id: $uploaded } }
+        assert:
+          - uploaded.state == "ready"
+          - uploaded.thumb_size == 228
+          - uploaded.error == ()
+          - result.state == "ready"
+          # The result carries the thumbnail's URL for the editor. A scenario run has
+          # no file-route signer, so here it carries why there is none instead; live,
+          # `thumb_url` is the signed URL (checked by hand, report round 2).
+          - result.thumb_url == ()
+          - result.thumb_url_error.contains("file route")
+        what_if: [someone-elses-draft, attached-image, not-confirmed, command-fails]
+
+  someone-elses-draft:
+    steps:
+      - step: Ben asks for a thumbnail of Cleo's draft
+        do: { action: make_thumbnail, args: { id: $cleo_img } }
+        fails: "No such draft"
+
+  attached-image:
+    steps:
+      - step: Ben asks again for an image already attached to his ticket
+        do: { action: make_thumbnail, args: { id: $attached } }
+        fails: "No such draft"
+
+  not-confirmed:
+    steps:
+      - step: Ben asks before the upload is confirmed
+        do: { action: make_thumbnail, args: { id: $pending } }
+        fails: "isn't confirmed yet"
+
+  command-fails:
+    steps:
+      - step: ImageMagick can't read the file
+        stub:
+          render_thumbnail: { fails: "magick: improper image header" }
+        do: { action: make_thumbnail, args: { id: $uploaded } }
+        assert:
+          - uploaded.state == "failed"
+          - uploaded.error.contains("improper image header")
+          - uploaded.thumb_size == ()
+          - result.state == "failed"
+
+  admin:
+    session: { app: tickets, uid: "1", is_admin: true, name: Ada Admin }
+    stub:
+      render_thumbnail: { ok: true }
+    steps:
+      - step: The admin makes the thumbnail of an attached image again
+        do: { action: make_thumbnail, args: { id: $attached } }
+        assert:
+          - attached.state == "ready"
+          - attached.thumb_size == 228
+      - step: The admin makes the thumbnail of someone else's draft
+        do: { action: make_thumbnail, args: { id: $cleo_img } }
+        assert:
+          - cleo_img.state == "ready"

@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The editor throws away one of its drafts (a failed thumbnail, an image removed
+# before saving). The bytes live in the row, so deleting the row deletes the file.
+# image_db's rule is lifted for this action: the body deletes only the caller's own
+# draft.
+kind: script
+label: Delete draft
+params:
+  id: { type: string }
+body: |
+  import "images" as images;
+  let me = images::uid_of(session.uid);
+  let img = table("image_db").get(args.id);
+  if img == () || img.ticket_id != () || img.created_by != me { fail("No such draft"); }
+  table("image_db").delete(args.id);
+  #{ deleted: true }

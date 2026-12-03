@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Mockup g: every image in the DB store, draft or attached, with both sizes. The row
+# menu opens the original or the thumbnail in the browser and makes the thumbnail.
+title: Images
+body:
+  - kind: binder
+    name: images
+    observe: image_db
+    params:
+      default_sort: { column: created_at, direction: desc }
+      allow_add: false
+      filter: [state, ticket_id, created_by]
+      columns:
+        name: { label: Name }
+        state: { label: State }
+        stage: { label: Draft or attached }
+        ticket.title: { label: Ticket }
+        size: { label: Original }
+        thumb_size: { label: Thumbnail }
+        creator.name: { label: Created by }
+        created_at: { label: Created }
+      row_actions:
+        - open_original
+        - open_thumbnail
+        - label: Make thumbnail
+          icon: Image
+          action: |
+            let r = actions.make_thumbnail(#{ id: row.id });
+            if r.state == "ready" { toast("Thumbnail made", "success"); } else { toast(`Thumbnail failed: ${r.error}`, "error"); }
+      toolbar:
+        - cleanup_drafts

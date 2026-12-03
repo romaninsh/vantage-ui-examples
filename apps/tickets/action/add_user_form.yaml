@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+kind: form
+dialog:
+  title: Add user
+  confirm_label: Add
+  size: sm
+form:
+  fields:
+    - { name: name, type: string, label: Name }
+    - { name: login, type: string, label: Login }
+    - { name: password, type: string, label: Password, masked: true }
+    - { name: is_admin, type: bool, label: Admin, required: false, default: "false" }

@@ -1,0 +1,94 @@
+# Saving a ticket (spec §17 goals 3 and 7): one atomic block that checks the epoch,
+# attaches the description's images (each the caller's own draft with its thumbnail
+# ready), deletes the images the description dropped, adds the assignee as a member
+# and raises the epoch.
+fixtures: tickets
+vars:
+  login_ticket: { record: ticket, id: 1 }
+  ready:        { record: image_db, id: "019a0000-0000-7000-8000-0000000000b7" }
+  uploaded:     { record: image_db, id: "019a0000-0000-7000-8000-0000000000b6" }
+  cleo_img:     { record: image_db, id: "019a0000-0000-7000-8000-0000000000c1" }
+  attached:     { record: image_db, id: "019a0000-0000-7000-8000-0000000000a1" }
+  members:      { vista: ticket_member }
+
+scenarios:
+  new-ticket:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    steps:
+      - step: Ben saves a new ticket with one ready image, assigned to Dan
+        do:
+          action: save_ticket
+          args:
+            title: Printer jams
+            description: "Paper jams on page 2.\n![](image:019a0000-0000-7000-8000-0000000000b7)"
+            assignee_id: 4
+            epoch: 0
+        assert:
+          - result.epoch == 1
+          - ready.ticket_id == result.id
+          - members.where("ticket_id", result.id).where("user_id", 4).count() == 1
+        what_if: [draft-not-ready, someone-elses-draft]
+
+  draft-not-ready:
+    steps:
+      - step: Ben saves while an image's thumbnail is still being made
+        do:
+          action: save_ticket
+          args:
+            title: Printer jams
+            description: "![](image:019a0000-0000-7000-8000-0000000000b6)"
+            epoch: 0
+        fails: "isn't ready yet"
+
+  someone-elses-draft:
+    steps:
+      - step: Ben's description names Cleo's draft
+        do:
+          action: save_ticket
+          args:
+            title: Printer jams
+            description: "![](image:019a0000-0000-7000-8000-0000000000c1)"
+            epoch: 0
+        fails: "isn't one of your drafts"
+
+  edit:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    steps:
+      - step: Ben replaces the old image with a new one and pastes some markup, from epoch 3
+        do:
+          action: save_ticket
+          args:
+            id: 1
+            title: Login page is slow
+            description: "Faster <b>now</b>. ![](image:019a0000-0000-7000-8000-0000000000b7) ![logo](http://example.com/x.png)"
+            assignee_id: 3
+            epoch: 3
+        assert:
+          - login_ticket.epoch == 4
+          - attached == ()
+          - ready.ticket_id == 1
+          - login_ticket.description == "Faster now. ![](image:019a0000-0000-7000-8000-0000000000b7) "
+      - step: Cleo saves her edit, also started from epoch 3
+        as: { app: tickets, uid: "3", is_admin: false, name: Cleo Croft }
+        do:
+          action: save_ticket
+          args:
+            id: 1
+            title: Login page is very slow
+            description: "It takes 12 s now."
+            epoch: 3
+        fails: "saved by someone else"
+      - step: Ben's save stands, and Cleo's changed nothing
+        assert:
+          - login_ticket.epoch == 4
+          - login_ticket.title == "Login page is slow"
+          - ready.ticket_id == 1
+
+  outsider:
+    session: { app: tickets, uid: "4", is_admin: false, name: Dan Doyle }
+    steps:
+      - step: Dan saves a ticket he is not on
+        do:
+          action: save_ticket
+          args: { id: 1, title: Mine, description: "", epoch: 3 }
+        fails: "No such ticket"

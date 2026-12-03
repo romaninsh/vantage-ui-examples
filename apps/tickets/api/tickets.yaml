@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# The web frontend's API. People sign in with `sign_in`; the table rules decide
+# what each sees. Every write goes through an action.
+title: Tickets
+description: Tickets, their members and the image drafts of the person signed in.
+entities:
+  - name: tickets
+    observe: ticket
+    read_only: true
+    params:
+      columns: [title, description, reporter_id, assignee_id, epoch, created_at]
+      filter: [reporter_id, assignee_id]
+      default_sort: -created_at
+  - name: members
+    observe: ticket_member
+    read_only: true
+    params:
+      columns: [ticket_id, user_id, user.name]
+      filter: [ticket_id]
+  - name: people
+    observe: person
+    read_only: true
+    params:
+      columns: [name, login]
+      # The share dialog narrows people as you type (`like`), on the server.
+      filter: [name, login]
+      default_sort: name
+  # The editor follows each of its drafts by id to see its state change live.
+  # Never listable; an attached image is never served here (goal 7).
+  - name: drafts
+    observe: draft_image
+    read_only: true
+    params:
+      columns: [name, content_type, state, error, size, thumb_size, created_at]
+    api:
+      list: false
+actions: [sign_in, add_member, start_upload, confirm_upload, make_thumbnail, delete_draft, draft_urls, save_ticket, delete_ticket, ticket_images]
+auth:
+  local:
+    session:
+      sign_in: [sign_in]
