@@ -7,11 +7,14 @@ Each entry: what happened, where in the framework, and what the app does instead
 1. **A `lazy:` column can't sign another table's files** (vantage-lib
    `vantage-backend/src/file_actions.rs:100-124`, `lazy_build_cx`; a `lazy:` script has no
    `table(..)`). Decided in ADR 0022: URLs come from actions (`ticket_images`,
-   `draft_urls`, make_thumbnail's `thumb_url`); URL columns stay an open gap.
+   `draft_urls`, make_thumbnail's `thumb_url`); URL columns stay an open gap. Superseded
+   by media routes (VAN-708): the pages build `/media/thumbs/<id>`, and those actions are gone.
 2. **`get_url` reads its row on every call** (`file_actions.rs:306-310`,
    `visible_row`), with no batch form. `ticket_images` for 50 tickets and 100 images is
    1 + 1 + 200 queries, 1.07 s: over the "none per row" budget, and the app has no
    cheaper way to sign. A batch `get_url` over rows the caller just read would fix it.
+   Superseded by media routes (VAN-708): the web app no longer signs; see 30 for what a
+   media request costs.
 3. **No stable address for `files_route.base_url`.** The Dev app gives the API a free port
    on every run, and `profiles.<p>` takes no extra keys (`api_public_url:` there makes
    application.yaml invalid). The app writes the current address literally and must be
@@ -145,3 +148,14 @@ Each entry: what happened, where in the framework, and what the app does instead
 28. The `principal` the web client sees is the person's name only, so the page can't
     tell who it is (the id) from the connection; `sign_in` returns `uid` and `name`
     beside the token.
+30. **A cold media request costs three queries** (vantage-server 1.18.0, VAN-708). 100
+    thumbnails for a new session logged 100 `app_session` gets, 100 `app_user` gets
+    (selecting `password_hash`, see 18) and 100 `image_db` gets: the cookie's session is
+    loaded again for every request (spec §5 step 2 says cached as for every request), and
+    the access read selects the whole row with its `creator.name` and `ticket.title`
+    subqueries, not id and `content_type` (§5 step 3). 405 ms for the 100, within budget
+    here, but it grows with the page.
+31. **The Dev app's web container regenerates `vantage.gen.ts` with client 0.7.4.** On a
+    schema change it runs codegen from its bundled tarball, which has no `media` export,
+    so `import { media }` breaks the build until the file is regenerated with client
+    0.8.0 by hand (done here). Goes away when vantage-ui bundles 0.8.0.

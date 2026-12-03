@@ -20,6 +20,6 @@ export default defineConfig({
   use: { baseURL: process.env.VANTAGE_URL, viewport: { width: 1200, height: 720 } },
   projects: [
     { name: "tests", testIgnore: "screenshots.e2e.ts" },
-    { name: "screenshots", testMatch: "screenshots.e2e.ts" },
+    { name: "screenshots", testMatch: "screenshots.e2e.ts", use: { viewport: { width: 1440, height: 900 } } },
   ],
 });

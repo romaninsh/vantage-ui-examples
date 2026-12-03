@@ -21,6 +21,32 @@ export async function call<R = Record<string, unknown>, K extends keyof ProjectA
   return outcome.value as R;
 }
 
+/** `<img>` can't send the token, so the media routes also take it from a cookie
+ *  (`vantage_session`, HttpOnly). The API serves this page, so the endpoint is on
+ *  this origin. */
+export async function setMediaCookie(token: string) {
+  const r = await fetch("/v1/session/cookie", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error(`The image cookie was refused (${r.status})`);
+}
+
+/** End the session, clear the media cookie, and go back to the anonymous connection. */
+export async function signOut(db: Db) {
+  // The server closes this session's sockets as it ends it, so the run can end with
+  // the socket closing ("signed out"); that is the expected case. Anything else is a
+  // real refusal: the page signs out locally anyway, and says so in the console.
+  try {
+    await call(db, "sign_out", {});
+  } catch (e) {
+    const message = (e as Error).message;
+    if (!/signed out|closed|disconnect/i.test(message)) console.warn(`sign_out failed: ${message}`);
+  }
+  const cleared = await fetch("/v1/session/cookie", { method: "DELETE" });
+  if (cleared.status !== 204) console.warn(`clearing the image cookie answered ${cleared.status}`);
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(ME_KEY);
+  await db.reconnect();
+}
+
 export type Me = { id: string; name: string };
 
 /** Who is signed in: the person sign_in returned, once the connection runs as a

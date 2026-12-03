@@ -4,18 +4,18 @@ import { observer, useCollection, useRecord } from "@vantage-ui/client/react";
 import { ago, colorFor, initials, useDb, usePeopleNames } from "../db";
 import { Top } from "../components/Top";
 import { ShareDialog } from "../components/ShareDialog";
-import { useTicketImages } from "../lib/images";
+import { imageSrc, useTicketImages } from "../lib/images";
 import { splitTokens } from "../lib/tokens";
 
-/** Mockup c: the description with each token swapped for its full-size image (one
- *  ticket_images call with `full`), and the members. */
+/** Mockup c: the description with each token swapped for its full-size image (the
+ *  ticket's rows from `images`, the bytes from the media route), and the members. */
 export const TicketView = observer(() => {
   const { id = "" } = useParams();
   const db = useDb();
   const navigate = useNavigate();
   const ref = useMemo(() => db.tickets.ref(id), [db, id]);
   const { value: ticket, status, error } = useRecord(ref);
-  const { images } = useTicketImages(db, [id], true, ticket?.epoch ?? 0);
+  const images = useTicketImages([id]);
   const members = useCollection(db.members.where({ ticket_id: Number(id) }));
   const names = usePeopleNames();
   const [sharing, setSharing] = useState(false);
@@ -24,7 +24,7 @@ export const TicketView = observer(() => {
   if (status === "error") return <p className="page error" role="alert">{error}</p>;
   if (!ticket) return <><Top crumb={`/ TCK-${id}`} /><p className="page">Loading…</p></>;
 
-  const urls = new Map(images.map((i) => [i.id, i.url]));
+  const shown = new Set(images.map((i) => i.id));
   const reporterId = String(ticket.reporter_id);
   const reporter = { id: reporterId, name: names.get(reporterId) };
   const assignee = { id: String(ticket.assignee_id) };
@@ -42,7 +42,7 @@ export const TicketView = observer(() => {
           <div className="body" data-testid="ticket-body">
             {splitTokens(ticket.description ?? "").map((p, n) =>
               p.kind === "text" ? <span key={n}>{p.text}</span>
-              : urls.get(p.id) ? <img key={n} src={urls.get(p.id)} alt="" data-image={p.id} />
+              : shown.has(p.id) ? <img key={n} src={imageSrc(p.id)} alt="" data-image={p.id} />
               : <span key={n} className="hint">[image]</span>,
             )}
           </div>

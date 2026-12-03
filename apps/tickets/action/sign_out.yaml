@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The `tickets` API's sign-out: ends the caller's session. The web app then clears
+# its media cookie (`DELETE /v1/session/cookie`).
+kind: script
+label: Sign out
+body: |
+  session.end();
