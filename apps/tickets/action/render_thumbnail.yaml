@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Turn the image file at `input` into its thumbnail at `output` with ImageMagick
+# (the `magick` cmd table). Its own action so scenario tests can stub it: they
+# can't run docker.
+kind: script
+params:
+  input: { type: string }
+  output: { type: string }
+body: |
+  let runs = table("magick").where("input", args.input).where("output", args.output).list();
+  if runs.len() != 1 { fail("ImageMagick returned nothing"); }
+  #{ output: args.output }

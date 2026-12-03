@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Mockup f: every ticket, with its members and images as relation tabs.
+title: Tickets
+body:
+  - kind: binder
+    name: tickets
+    observe: ticket
+    params:
+      default_sort: { column: created_at, direction: desc }
+      filter: [reporter_id, assignee_id]
+      columns:
+        title: { label: Title }
+        reporter.name: { label: Reporter }
+        assignee.name: { label: Assignee }
+        epoch: { label: Epoch }
+        created_at: { label: Created }
+      row_actions:
+        - upload_image

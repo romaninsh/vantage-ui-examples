@@ -1,0 +1,95 @@
+# Uploads into the DB store (spec §17 goals 4, 5, 8): start_upload makes a pending
+# draft and an upload URL, the browser PUTs the bytes, confirm_upload checks them,
+# delete_draft throws a draft away. The fixture's drafts stand for uploads the browser
+# already sent (their `content` is set).
+fixtures: tickets
+vars:
+  shot:      { record: image_db, id: "019a0000-0000-7000-8000-0000000000b1" }
+  big:       { record: image_db, id: "019a0000-0000-7000-8000-0000000000b2" }
+  photo:     { record: image_db, id: "019a0000-0000-7000-8000-0000000000b3" }
+  never:     { record: image_db, id: "019a0000-0000-7000-8000-0000000000b4" }
+  broken:    { record: image_db, id: "019a0000-0000-7000-8000-0000000000b5" }
+  cleo_img:  { record: image_db, id: "019a0000-0000-7000-8000-0000000000c1" }
+  ben_drafts: { vista: image_db, where: { created_by: 2 } }
+
+scenarios:
+  start:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    # Red on its first run: "file URLs need the API's file route". A scenario run
+    # has no files_route signer, so presign_put (and get_url) can't run in a test
+    # (FEEDBACK.md). The refusals before the presign run in `refusals` below.
+    skip: scenario tests have no files_route signer, so presign_put can't run
+    steps:
+      - step: Ben drops a PNG into the editor
+        do: { action: start_upload, args: { name: diagram.png, content_type: image/png, size: 228 } }
+        assert:
+          - result.id != ()
+          - result.put_url != ()
+          - result.method == "PUT"
+          - ben_drafts.where("id", result.id).first().state == "pending"
+          - ben_drafts.where("id", result.id).first().ticket_id == ()
+
+  refusals:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    steps:
+      - step: Ben drops a PDF
+        do: { action: start_upload, args: { name: notes.pdf, content_type: application/pdf, size: 228 } }
+        fails: "Only JPG, PNG and WebP images"
+        what_if: [over-20mb]
+
+  over-20mb:
+    steps:
+      - step: Ben drops a 30 MB photo
+        do: { action: start_upload, args: { name: huge.jpg, content_type: image/jpeg, size: 31457280 } }
+        fails: "under 20 MB"
+
+  confirm:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    steps:
+      - step: The browser finished the PUT and Ben's editor confirms it
+        do: { action: confirm_upload, args: { id: $shot } }
+        assert:
+          - shot.state == "uploaded"
+          - shot.size == 228
+          - result.size == 228
+        what_if: [size-mismatch, type-mismatch, nothing-sent, someone-elses-draft]
+
+  size-mismatch:
+    steps:
+      - step: The bytes that arrived aren't the size the editor announced
+        do: { action: confirm_upload, args: { id: $big } }
+        fails: "not the 999 announced"
+
+  type-mismatch:
+    steps:
+      - step: A PNG arrived where the editor announced a JPEG
+        do: { action: confirm_upload, args: { id: $photo } }
+        fails: "isn't a image/jpeg"
+
+  nothing-sent:
+    steps:
+      - step: The editor confirms before the PUT went out
+        do: { action: confirm_upload, args: { id: $never } }
+        fails: "Nothing was uploaded"
+
+  someone-elses-draft:
+    steps:
+      - step: Ben confirms Cleo's draft by its id
+        do: { action: confirm_upload, args: { id: $cleo_img } }
+        fails: "No such draft"
+
+  delete:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    steps:
+      - step: Ben removes the draft whose thumbnail failed
+        do: { action: delete_draft, args: { id: $broken } }
+        assert:
+          - broken == ()
+          - result.deleted == true
+        what_if: [delete-someone-elses]
+
+  delete-someone-elses:
+    steps:
+      - step: Ben deletes Cleo's draft by its id
+        do: { action: delete_draft, args: { id: $cleo_img } }
+        fails: "No such draft"

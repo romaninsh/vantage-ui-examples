@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a ticket with its members and images (goal 11): the reporter or an admin.
+# atomic: the ticket, its members and its image rows go together, or a ticket would
+# be left without its images or images without their ticket. In the DB store the
+# bytes are in the image rows, so they go with them; there are no files to delete
+# afterwards.
+#
+# The ticket, member and image rules are lifted for this action; the body checks
+# the caller is the reporter or an admin.
+kind: script
+label: Delete ticket
+atomic: true
+params:
+  id: { type: int }
+body: |
+  import "images" as images;
+  let id = args.id;
+  let ticket = table("ticket").get(id);
+  if ticket == () { fail("No such ticket"); }
+  if !session.is_admin && ticket.reporter_id != images::uid_of(session.uid) {
+    fail("Only the reporter or an admin deletes a ticket");
+  }
+  let image_rows = table("image_db");
+  let gone = 0;
+  for img in image_rows.where("ticket_id", id).list() {
+    image_rows.delete(img.id);
+    gone += 1;
+  }
+  table("ticket_member").where("ticket_id", id).delete_all();
+  table("ticket").delete(id);
+  #{ id: id, images: gone }

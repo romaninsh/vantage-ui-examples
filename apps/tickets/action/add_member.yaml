@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Anyone who reads a ticket adds people to it (the share dialog). The ticket_member
+# rule refuses a ticket the caller can't read and adding yourself.
+kind: script
+label: Add member
+params:
+  ticket_id: { type: int }
+  user_id: { type: int }
+body: |
+  if table("ticket").get(args.ticket_id) == () { fail("No such ticket"); }
+  let existing = table("ticket_member").where("ticket_id", args.ticket_id).where("user_id", args.user_id).count();
+  if existing > 0 { return #{ added: false }; }
+  let id = table("ticket_member").insert(#{ ticket_id: args.ticket_id, user_id: args.user_id });
+  #{ added: true, id: id }

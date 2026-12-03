@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: app
+table: app_session
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  # Text, not int: see tests/schema.sql. Rules and bodies read it with parse_int.
+  uid: { type: string, references: user }
+  name: { type: string }
+  is_admin: { type: bool }
+  expires_at: { type: string }

@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# composer.yaml's postgres service; schema in tests/schema.sql, loaded by ingress.sh.
+# No datasource rules: the session and identity tables live here, and each ruled
+# table carries its own rule (table/*.yaml invariants).
+type: postgres
+description: "Tickets: users, sessions, tickets, members and the DB image store (image_db)"
+url: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable

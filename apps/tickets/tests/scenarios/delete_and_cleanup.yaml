@@ -1,0 +1,47 @@
+# Deleting a ticket (goal 11) and cleaning up old drafts (goal 10). In the DB store
+# the bytes live in the image row, so deleting the rows deletes the files: there is
+# no separate file deletion to fail and report.
+fixtures: tickets
+vars:
+  login_ticket: { record: ticket, id: 1 }
+  attached:     { record: image_db, id: "019a0000-0000-7000-8000-0000000000a1" }
+  members:      { vista: ticket_member }
+  images:       { vista: image_db }
+
+scenarios:
+  delete:
+    session: { app: tickets, uid: "2", is_admin: false, name: Ben Brook }
+    steps:
+      - step: Ben deletes his ticket
+        do: { action: delete_ticket, args: { id: 1 } }
+        assert:
+          - login_ticket == ()
+          - attached == ()
+          - members.where("ticket_id", 1).count() == 0
+          - result.images == 1
+        what_if: [member-deletes]
+
+  member-deletes:
+    steps:
+      - step: Cleo, a member, deletes Ben's ticket
+        as: { app: tickets, uid: "3", is_admin: false, name: Cleo Croft }
+        do: { action: delete_ticket, args: { id: 1 } }
+        fails: "Only the reporter or an admin"
+
+  cleanup:
+    session: { app: tickets, uid: "1", is_admin: true, name: Ada Admin }
+    clock: 2026-01-01T00:00:00Z
+    steps:
+      - step: Four minutes after the drafts were made, the admin cleans up
+        clock: +4m
+        do: { action: cleanup_drafts }
+        assert:
+          - result.deleted == 0
+          - images.count() == 9
+      - step: Six minutes after, the admin cleans up again
+        clock: +2m
+        do: { action: cleanup_drafts }
+        assert:
+          - result.deleted == 8
+          - images.count() == 1
+          - attached != ()

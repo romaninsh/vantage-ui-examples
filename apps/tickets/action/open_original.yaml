@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Open an image in the browser through a short-lived signed file-route URL.
+kind: script
+table: image_db
+label: Open original
+icon: ExternalLink
+body: |
+  let url = table("image_db").action("get_url", #{ id: row.id, column: "content" });
+  open_url(url);

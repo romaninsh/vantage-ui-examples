@@ -1,0 +1,67 @@
+# Who reads which image (spec §17 goals 4 and 7). A draft belongs to its uploader
+# alone; an attached image follows its ticket; the API's `drafts` entity (over
+# `draft_image`) serves drafts only, and only by id.
+# Seed: Ben's draft, Cleo's draft, and an image Ben attached to ticket 1 (Ben's,
+# Cleo is a member).
+#
+# The URL actions read through these rules: ticket_images through `ticket` and
+# `image_db` (a stranger reads no ticket and no attached image, so gets nothing),
+# draft_urls through `draft_image` (another user's draft isn't there, so it refuses).
+# An access case can't run an action (`action:` only asks whether a table offers
+# it), so the cases below prove the reads and the actions were checked live as
+# Ben, Cleo and Dan (report round 2).
+app: tickets
+table: image_db
+cases:
+  - name: the uploader reads their draft
+    as: user.ben
+    record: { name: ben-draft.png }
+    read: { visible: true }
+
+  - name: nobody else reads a draft
+    as: user.cleo
+    record: { name: ben-draft.png }
+    read: { visible: false }
+
+  - name: a draft is in no other user's list
+    as: user.dan
+    list: { count: 0 }
+
+  - name: the admin sees every image, draft or not
+    as: admin.ada
+    list: { count: 3 }
+
+  - name: a member reads an image attached to the ticket
+    as: user.cleo
+    record: { name: attached.png }
+    read: { visible: true }
+
+  - name: a stranger reads no attached image
+    as: user.dan
+    record: { name: attached.png }
+    read: { visible: false }
+
+  # "another user can't delete a draft" is in zz_known_gaps.yaml.
+
+  - name: nobody makes a draft in someone else's name
+    as: user.dan
+    insert: { name: x.png, content_type: image/png, state: pending, created_by: 2 }
+    expect: refused
+
+  - name: the draft entity's table serves the uploader's own draft
+    as: user.ben
+    table: draft_image
+    record: { name: ben-draft.png }
+    read: { visible: true }
+
+  - name: the draft entity's table never serves an attached image
+    as: user.ben
+    table: draft_image
+    record: { name: attached.png }
+    read: { visible: false }
+
+  - name: the draft entity's table serves no one else's draft
+    as: user.cleo
+    table: draft_image
+    record: { name: ben-draft.png }
+    read: { visible: false }
