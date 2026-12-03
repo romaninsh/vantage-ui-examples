@@ -23,11 +23,6 @@ scenarios:
           - uploaded.thumb_size == 228
           - uploaded.error == ()
           - result.state == "ready"
-          # The result carries the thumbnail's URL for the editor. A scenario run has
-          # no file-route signer, so here it carries why there is none instead; live,
-          # `thumb_url` is the signed URL (checked by hand, report round 2).
-          - result.thumb_url == ()
-          - result.thumb_url_error.contains("file route")
         what_if: [someone-elses-draft, attached-image, not-confirmed, command-fails]
 
   someone-elses-draft:

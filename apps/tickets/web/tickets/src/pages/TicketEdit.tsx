@@ -3,9 +3,9 @@ import { useNavigate, useParams } from "react-router";
 import { observer, useCollection, useRecord } from "@vantage-ui/client/react";
 import { call, useDb, type Db } from "../db";
 import { Top } from "../components/Top";
-import { useTicketImages } from "../lib/images";
+import { thumbSrc, useTicketImages } from "../lib/images";
 import { appendToken, removeToken, tokenIds } from "../lib/tokens";
-import { putFile, sameOrigin } from "../lib/upload";
+import { putFile } from "../lib/upload";
 
 /** One image in the editor: an image already attached to the ticket, or a draft this
  *  editor is uploading. */
@@ -17,7 +17,9 @@ type Item = {
   attached?: boolean;
   phase: "uploading" | "confirming" | "thumbnail" | "ready" | "failed";
   progress: number;
-  thumbUrl?: string;
+  /** It has a thumbnail, shown from the media route by id. A draft's is its
+   *  uploader's alone until the ticket is saved; then it follows the ticket. */
+  thumb?: boolean;
   error?: string;
   abort?: () => void;
 };
@@ -55,7 +57,9 @@ export const TicketEdit = observer(() => {
   const [reloads, setReloads] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const { images: attached } = useTicketImages(db, id ? [id] : [], false, reloads);
+  const attached = useTicketImages(id ? [id] : []);
+  // The rows as a value: the effect below runs when they change, not on every render.
+  const attachedKey = attached.map((a) => `${a.id}:${a.thumb_size ?? ""}`).join(",");
 
   // Load the ticket once (and again on "Reload ticket"): the epoch is the one this
   // editor starts from, not the live one.
@@ -67,16 +71,18 @@ export const TicketEdit = observer(() => {
     setEpoch(ticket.epoch ?? 0);
   }, [ticket, epoch]);
 
-  // The images the saved description already names.
+  // The images the saved description already names (again after "Reload ticket").
   useEffect(() => {
     if (!id) return;
     setItems((cur) => [
       ...attached.map<Item>((a) => ({
-        key: a.id, id: a.id, name: "", attached: true, phase: "ready", progress: 1, thumbUrl: a.thumb_url,
+        key: a.id, id: a.id, name: a.name ?? "", attached: true, phase: "ready", progress: 1, thumb: a.thumb_size != null,
       })),
       ...cur.filter((i) => !i.attached),
     ]);
-  }, [id, attached]);
+    // `attachedKey` stands for `attached`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, attachedKey, reloads]);
 
   const patch = (key: string, p: Partial<Item>) =>
     setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...p } : i)));
@@ -100,8 +106,8 @@ export const TicketEdit = observer(() => {
       patch(key, { phase: "confirming", progress: 1, abort: undefined });
       await call(db, "confirm_upload", { id: draftId });
       patch(key, { phase: "thumbnail" });
-      const thumb = await call<{ state: string; thumb_url?: string; error?: string }>(db, "make_thumbnail", { id: draftId });
-      if (thumb.state === "ready") patch(key, { phase: "ready", thumbUrl: sameOrigin(thumb.thumb_url) });
+      const thumb = await call<{ state: string; error?: string }>(db, "make_thumbnail", { id: draftId });
+      if (thumb.state === "ready") patch(key, { phase: "ready", thumb: true });
       else patch(key, { phase: "failed", error: thumb.error ?? "thumbnail failed" });
     } catch (e) {
       patch(key, { phase: "failed", error: (e as Error).message, abort: undefined });
@@ -231,10 +237,10 @@ const Card = observer(
     const pill = item.phase === "ready" ? "ready" : item.phase === "failed" ? "failed" : "busy";
     return (
       <div className="card" data-testid="image-card" data-state={item.phase}>
-        {follow && <FollowDraft db={db} id={item.id!} hasThumb={!!item.thumbUrl} onLive={onLive} />}
+        {follow && <FollowDraft db={db} id={item.id!} onLive={onLive} />}
         <div className={`pic ${item.phase === "failed" ? "failed" : ""}`}>
-          {item.thumbUrl ? (
-            <img src={item.thumbUrl} alt={item.name} />
+          {item.thumb && item.id ? (
+            <img src={thumbSrc(item.id)} alt={item.name} />
           ) : item.phase === "failed" ? (
             <span title={item.error}>{shortError(item.error)}</span>
           ) : (
@@ -254,18 +260,13 @@ const Card = observer(
 /** Follows one draft by id (the `drafts` entity) while its thumbnail is being made,
  *  so the card turns ready or failed whoever made the thumbnail. */
 const FollowDraft = observer(
-  ({ db, id, hasThumb, onLive }: { db: Db; id: string; hasThumb: boolean; onLive: (p: Partial<Item>) => void }) => {
+  ({ db, id, onLive }: { db: Db; id: string; onLive: (p: Partial<Item>) => void }) => {
     const ref = useMemo(() => db.drafts.ref(id), [db, id]);
     const draft = useRecord(ref).value;
     const state = draft?.state;
     useEffect(() => {
       if (state === "failed") onLive({ phase: "failed", error: draft?.error ?? "thumbnail failed" });
-      // A ready draft's URL comes with make_thumbnail's answer, else from draft_urls.
-      if (state === "ready" && !hasThumb) {
-        void call<{ drafts: Array<{ thumb_url?: string }> }>(db, "draft_urls", { ids: [id] })
-          .then((r) => onLive({ phase: "ready", thumbUrl: sameOrigin(r.drafts[0]?.thumb_url) }))
-          .catch(() => undefined);
-      }
+      if (state === "ready") onLive({ phase: "ready", thumb: true });
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state]);
     return null;

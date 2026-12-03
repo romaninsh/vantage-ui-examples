@@ -31,13 +31,5 @@ body: |
   }
   let stored = db.action("put_file", #{ id: id, column: "thumb_content", path: output });
   db.patch(id, #{ state: "ready", thumb_size: stored.size, error: () });
-  // The editor shows the thumbnail at once. The thumbnail is stored either way; a
-  // URL that can't be signed (no file route) comes back as `thumb_url_error`, not as
-  // a failed run.
-  let out = #{ id: id, state: "ready", thumb_size: stored.size, thumb_url: () };
-  try {
-    out.thumb_url = db.action("get_url", #{ id: id, column: "thumb_content" });
-  } catch (e) {
-    out.thumb_url_error = `${e}`;
-  }
-  out
+  // The editor shows it at once from `/media/thumbs/<id>`.
+  #{ id: id, state: "ready", thumb_size: stored.size }

@@ -41,7 +41,7 @@ test("a saved ticket shows its images in place of the tokens", async ({ page, br
   await expect(body).not.toContainText("![](image:");
   const img = body.locator("img");
   await expect(img).toHaveCount(1);
-  await expect(img).toHaveAttribute("src", /^\/v1\/files\//);
+  await expect(img).toHaveAttribute("src", /^\/media\/images\/[0-9a-f-]{36}$/);
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(48);
 });
 

@@ -34,7 +34,21 @@ entities:
       columns: [name, content_type, state, error, size, thumb_size, created_at]
     api:
       list: false
-actions: [sign_in, add_member, start_upload, confirm_upload, make_thumbnail, delete_draft, draft_urls, save_ticket, delete_ticket, ticket_images]
+  # The images the caller may see: image_db's rule (a draft is its uploader's, an
+  # attached image follows its ticket). Pages show them by id through `media:`.
+  - name: images
+    observe: image_db
+    read_only: true
+    params:
+      columns: [ticket_id, name, thumb_size, created_at]
+      filter: [ticket_id]
+      default_sort: created_at
+# A file is the route plus the row id; the server reads the row as the requester,
+# through image_db's rule, so a non-member gets 404 and a signed-out request 401.
+media:
+  /media/thumbs/: { table: image_db, column: thumb_content, access: signed_in }
+  /media/images/: { table: image_db, column: content, content_type: content_type, access: signed_in }
+actions: [sign_in, sign_out, add_member, start_upload, confirm_upload, make_thumbnail, delete_draft, save_ticket, delete_ticket]
 auth:
   local:
     session:
