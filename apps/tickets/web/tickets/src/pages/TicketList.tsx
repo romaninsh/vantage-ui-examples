@@ -2,20 +2,20 @@ import { Link, useNavigate } from "react-router";
 import { observer, useCollection, useWindow } from "@vantage-ui/client/react";
 import { ago, colorFor, initials, useDb, usePeopleNames } from "../db";
 import { Top } from "../components/Top";
-import { useTicketImages } from "../lib/images";
+import { thumbSrc, useTicketImages } from "../lib/images";
 import type { Members, Tickets } from "../vantage.gen";
 
 const PAGE = 50;
 
-/** Mockup a: each ticket with its thumbnail strip and member avatars. One
- *  ticket_images call (thumbnails only) and one members query per page. */
+/** Mockup a: each ticket with its thumbnail strip and member avatars. One images
+ *  query and one members query per page; the thumbnails load from the media route. */
 export const TicketList = observer(() => {
   const db = useDb();
   const navigate = useNavigate();
   const page = useWindow(db.tickets.sort("created_at", "desc"), 0, PAGE);
   const rows = page.items.filter((t): t is Tickets => t !== undefined);
   const ids = rows.map((t) => t.id);
-  const { images } = useTicketImages(db, ids, false);
+  const images = useTicketImages(ids);
   // An empty `in` list renders `IN ()` on the server (FEEDBACK.md): -1 matches nothing.
   const members = useCollection(db.members.where({ ticket_id: ids.length ? ids.map(Number) : [-1] }));
   const names = usePeopleNames();
@@ -34,7 +34,7 @@ export const TicketList = observer(() => {
               key={t.id}
               ticket={t}
               names={names}
-              thumbs={images.filter((i) => String(i.ticket_id) === t.id).map((i) => i.thumb_url)}
+              thumbs={images.filter((i) => String(i.ticket_id) === t.id).map((i) => (i.thumb_size == null ? undefined : thumbSrc(i.id)))}
               members={members.items.filter((m) => String(m.ticket_id) === t.id)}
             />
           ))}

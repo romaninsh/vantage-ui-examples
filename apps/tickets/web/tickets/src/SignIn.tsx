@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useConnection } from "@vantage-ui/client/react";
-import { call, colorFor, initials, ME_KEY, TOKEN_KEY, useDb, useMe } from "./db";
+import { call, colorFor, initials, ME_KEY, setMediaCookie, signOut, TOKEN_KEY, useDb, useMe } from "./db";
 
 // DEMO ONLY: the sample users and password from tests/seed.sql, so a demo can sign in
 // with one click. They are not secrets; a real deployment removes this list.
@@ -12,14 +12,47 @@ const DEMO_USERS = [
   { id: 4, login: "dan", name: "Dan Doyle", note: "on no ticket" },
 ];
 
-/** Signed out, the API only runs `sign_in`: show the form until a session loads. */
+/** The token the media cookie was last set for, in this tab. */
+let cookieFor: string | null = null;
+
+/** Signed out, the API only runs `sign_in`: show the form until a session loads.
+ *  Signed in, the pages wait for the media cookie, so no image asks without it. */
 export function SignInGate({ children }: { children: ReactNode }) {
   const { status, error } = useConnection();
   const me = useMe();
+  const token = me ? sessionStorage.getItem(TOKEN_KEY) : null;
+  const [, setCookieSet] = useState<string | null>(cookieFor);
+  const [cookieError, setCookieError] = useState<string | null>(null);
+  useEffect(() => {
+    setCookieError(null);
+    if (!token || cookieFor === token) return;
+    let live = true;
+    setMediaCookie(token)
+      .then(() => {
+        cookieFor = token;
+        if (live) setCookieSet(token);
+      })
+      .catch((e: Error) => live && setCookieError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [token]);
   if (status === "protocol_mismatch") return <p role="alert">This page is out of date. Reload it. ({error})</p>;
-  if (me) return <>{children}</>;
-  if (status === "connecting") return <p className="page">Connecting…</p>;
+  if (me && cookieError) return <CookieFailed message={cookieError} />;
+  if (me && token === cookieFor) return <>{children}</>;
+  if (me || status === "connecting") return <p className="page">Connecting…</p>;
   return <SignIn refused={status === "refused" ? error : null} />;
+}
+
+/** The media cookie couldn't be set: say why and offer a way out. */
+function CookieFailed({ message }: { message: string }) {
+  const db = useDb();
+  return (
+    <div className="page">
+      <p className="error" role="alert">{message}</p>
+      <button type="button" onClick={() => void signOut(db)}>Sign out</button>
+    </div>
+  );
 }
 
 function SignIn({ refused }: { refused: string | null | undefined }) {

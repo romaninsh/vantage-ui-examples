@@ -26,7 +26,8 @@ People (password `flags-demo-pw` for each; the web sign-in lists them as demo us
    ```
 
 3. Set `SECRET_FILES_ROUTE_KEY` (32 or more random bytes) for the `local` profile in
-   Project Secrets; it signs the file URLs. Set `files_route.base_url` in
+   Project Secrets; it signs the upload URLs (the pages show images through the API's
+   `/media/` routes, which need neither). Set `files_route.base_url` in
    `application.yaml` to the `tickets` API's address from the Services sheet: the Dev app
    picks a new port on every run.
 

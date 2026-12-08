@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { useMe } from "../db";
+import { signOut, useDb, useMe } from "../db";
 
 export function Top({ crumb, children }: { crumb?: ReactNode; children?: ReactNode }) {
+  const db = useDb();
   const me = useMe();
   return (
     <header className="top">
@@ -11,6 +12,7 @@ export function Top({ crumb, children }: { crumb?: ReactNode; children?: ReactNo
       <span className="spacer" />
       {children}
       <span className="me" data-testid="me">{me?.name}</span>
+      <button className="link" onClick={() => void signOut(db)}>Sign out</button>
     </header>
   );
 }

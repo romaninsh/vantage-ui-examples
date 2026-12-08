@@ -37,16 +37,24 @@
   served by id only (`api: { list: false }`). Uploads write `image_db`.
 - **Upload checks.** confirm_upload compares `head`'s size with the announced size and
   sniffs the first bytes (JPEG, PNG, WebP magic) against the announced type.
-- **Image URLs come from actions** (ADR 0022), no URL columns: `ticket_images(ids)` for a
-  page of tickets (through the ticket and image rules, so unreadable tickets give
-  nothing), `draft_urls(ids)` for the caller's own drafts (through `draft_image`; any
-  other id refuses the call), and `make_thumbnail`'s `thumb_url`. A URL that can't be
-  signed comes back from make_thumbnail as `thumb_url_error`; the thumbnail is stored
-  either way. Scripts return maps, so the lists come as `#{ images: [...] }` and
-  `#{ drafts: [...] }`.
+- **Images show through media routes** (VAN-708), not signed URLs: `api/tickets.yaml`
+  `media:` serves `/media/thumbs/<id>` (`thumb_content`) and `/media/images/<id>`
+  (`content`), both `signed_in`. The server reads the `image_db` row as the requester,
+  through its rule, so a draft is its uploader's alone and an attached image follows its
+  ticket. The rows come from the read-only `images` entity (filter `ticket_id`); the
+  pages build `media.thumbs + id`. `ticket_images`, `draft_urls` and make_thumbnail's
+  `thumb_url` are gone; `draft_image` lost its binary columns (they were there for
+  `draft_urls`). The desktop's Open original/thumbnail still use `get_url`.
+- **The media cookie.** `<img>` can't send the token, so the page posts it to
+  `POST /v1/session/cookie` (`setMediaCookie`, `db.ts`). `SignInGate` does it for every
+  token it sees (sign-in, a reload, a test's injected token) and holds the pages until it
+  answers, so no image asks without the cookie. The API serves the page, so every path
+  stays relative (no Vite proxy, no API prefix). Sign out (new `sign_out` action, button
+  in the header) ends the session, then `DELETE /v1/session/cookie`.
 - **files_route.base_url is a literal** (`http://127.0.0.1:<port>`): the Dev app gives the
   API a free port on every run, and `profiles.local` takes no extra keys. Update it after
-  a restart.
+  a restart. Only uploads (`presign_put`) and the desktop's Open actions use it now; the
+  web app keeps just the path of the PUT URL.
 - **Epoch, safe against concurrent saves.** There is no compare-and-set patch (ADR 0020).
   save_ticket's first write to the ticket (`saved_at: now()`) takes the row's lock for the
   rest of the atomic run; the `get` after it is a new statement, so under READ COMMITTED it
@@ -81,16 +89,23 @@
 | 6 | make_thumbnail makes a thumbnail with the logo; another user's draft is refused; open views update when the row turns ready | partial | live: 1200x800 → 320x213 JPEG with the logo (rounds 1, 4); `thumbnails.yaml` (own, someone else's, attached, unconfirmed, failing, admin); the editor follows each draft by id (`FollowDraft`), but an update arriving in a second open view isn't tested |
 | 7 | Two editors from one epoch: the second fails and changes nothing; not-ready or someone else's draft fails; a removed image is deleted; attached images can't be fetched by id | pass | `save.yaml#edit`, `#draft-not-ready`, `#someone-elses-draft`; e2e conflict test; `tests/epoch_race.sh` live (the save waited for the lock, then failed; the other editor's title stood); access `drafts.yaml` "never serves an attached image" |
 | 8 | The frontend deletes its own failed draft (row and file) | pass | e2e "three images…" (Remove → `delete_draft`); `uploads.yaml#delete` and `#delete-someone-elses` |
-| 9 | One call returns the thumbnail URLs; the same image gets the same URL within the hour | pass (deviation) | `ticket_images` (ADR 0022: an action, not the list query); the same URL from two calls (live); the list's thumbnails (screenshot 2-list). 50 tickets cost 102 queries, 0.61 s: over the per-row budget (FEEDBACK.md) |
+| 9 | One call returns the thumbnail URLs; the same image gets the same URL within the hour | pass (superseded) | now one `images` query and `/media/thumbs/<id>`, the same path forever (row M1). Before: `ticket_images`, 102 queries and 0.61 s for 50 tickets |
 | 10 | Clean up drafts removes drafts older than 5 minutes, rows and files | pass | `delete_and_cleanup.yaml#cleanup` (+4m keeps, +6m deletes 8); live toolbar run deleted a 10-minute-old draft, kept newer ones |
 | 11 | Deleting a ticket removes its image rows atomically, then the files; a failed file delete is reported | partial | `delete_and_cleanup.yaml#delete` (ticket, members, images in one atomic run; a member is refused). The file step doesn't exist in the DB store (the bytes go with the rows), so nothing can fail to report |
 | 12 | The same with storage local, gcs and db | n/a | one store (owner's ruling) |
+| M1 | Media: the list loads its thumbnails with one entity query and no action call; 50 tickets: 0.73 s cold, 0.26 s warm, against Phase 1's ~1 s | pass | Performance (media routes) below: one `images` window query, no action; sign-in to 100 thumbnails shown 0.73 s (cold), a reload 0.26 s (warm). Per thumbnail the server still reads 3 rows on a cold load (FEEDBACK.md 30) |
+| M2 | Media: a member gets the file, a non-member 404, no cookie 401, after sign-out 401 | pass | e2e `media.e2e.ts` "a member gets the files…" (Cleo 200 on both routes, `image/png`; Dan 404; no cookie 401) and "after sign-out…" (401, and 401 for the old cookie sent again by hand); access `drafts.yaml` member/stranger cases (the same rule) |
+| M3 | Media: a draft's thumbnail is its uploader's only; after attaching it follows the ticket | pass | e2e "a draft's thumbnail is its uploader's alone" (Ben 200; Dan and Cleo 404 before the save) and "once saved, … follows the ticket" (Cleo, the new assignee, 200 in a new session: the server keeps her earlier 404 for up to 30 s in its decision cache); access `drafts.yaml` "once attached, an image follows its ticket, not its uploader" (Dan's image on ticket 1) |
+| M4 | Media: changing the Dev app's API port changes nothing in how images show | manual | owner check 1 below. The pages hold no address (relative `/media/…` paths) |
+| M5 | Media: `<video>` on a `public` route seeks in Safari and Chrome | manual | owner check 2 below; this app has no video and no public route |
+| M6 | Media: an uploaded `.svg` or `.html` is answered as `attachment` with `Content-Security-Policy: sandbox` | pass (server) | vantage-server `media_svg_is_attachment` (`crates/server/tests/media_route.rs`). Not in this app: `start_upload` and `confirm_upload` accept only JPEG, PNG and WebP (sniffed), so no svg or html row can exist here |
+| M7 | Media: `If-None-Match` from a session that lost access gets 404, not 304 | pass (server) | vantage-server `media_304_after_access_lost_is_404` (`crates/server/tests/media_route.rs`). Not in this app: no web path takes access away (only the desktop admin removes members), and the 30 s decision cache would put the test over the 5 s limit |
 | 13 | The admin reaches every image from its ticket, sees both sizes, opens either in the browser, runs Make thumbnail on any | pass | desktop Tickets → Images tab; Images page (state, draft or attached, original and thumbnail size); Make thumbnail row action (live, toast); Open original ran without error after the secret was set, and the signed URLs answer 200 (curl). "Each store's objects": n/a |
 
 ## Deviations from the spec
 
-- **Image URLs come from actions** (ADR 0022): `ticket_images(ids, full?)`,
-  `draft_urls(ids)` and make_thumbnail's `thumb_url`, not `image_urls`/`url` columns.
+- **Images show through media routes** (VAN-708), not `image_urls`/`url` columns or the
+  Phase 1 URL actions.
 - **Rules restructured:** `ticket` reads membership through `ticket_access`; has_many
   `of_ticket` relations for `exists()`; `and(..)` instead of chained `t.where`. Six actions
   are excepted from the ticket/member/image rules and check access in their bodies, so
@@ -119,9 +134,10 @@
   its thumbnail is made the card follows the draft by id through the `drafts` entity
   (`FollowDraft`), so `ready`/`failed` shows whoever made it. Remove (or Cancel while
   uploading) calls `delete_draft` and takes the token out. Save is off until every image
-  is ready and no failed one is left. Signed URLs are cut to path and query.
-- **Images in the list and view** come from one `ticket_images` call: thumbnails only
-  for the list page, `full: true` for the ticket page.
+  is ready and no failed one is left. The signed PUT URL is cut to path and query. A
+  ready draft shows from `/media/thumbs/<id>` (the uploader may read their draft).
+- **Images in the list and view** come from the `images` entity (one query per page,
+  live), shown from `/media/thumbs/<id>` (list, editor) and `/media/images/<id>` (view).
 - **Conflict:** a save failing with "saved by someone else" shows the banner (mockup d);
   nothing is written, the text stays, and Reload ticket loads theirs and keeps this
   editor's drafts.
@@ -132,7 +148,12 @@
 - **Tests** (`web/tickets/e2e`, project `tests`, each well under 5 s): three uploads with a
   failing thumbnail and Remove, Save gating, the token swap on the view page, the
   conflict banner, sharing without remove buttons, the list per user, the one-click demo
-  sign-in. They write rows; reseed before and after. Screenshots are a separate project.
+  sign-in, and the media routes (`media.e2e.ts`: 200 / 404 / 401, sign-out, a draft
+  following its ticket). They write rows; reseed before and after. Screenshots are a
+  separate project (1440×900).
+- **The seed holds image bytes:** both attached images on ticket 1 (Ben's, and one Dan
+  attached before he was taken off) carry `assets/logo.png` as both sizes; the perf seed
+  copies it into its 100 images.
 - **Bug the tests caught:** two uploads finishing `start_upload` in the same tick lost a
   token (the description was appended from a stale copy); now a functional update.
 
@@ -160,7 +181,39 @@ each perf ticket with two attached images.
 | `ticket_images` thumbnails only (the list; `full` left out) | 1 + 1 + **100** one-row reads | 11 ms | 0.61 s |
 | `ticket_images` with `full: true` | 1 + 1 + 200 | 11 ms | 1.09 s; the ticket page asks for one ticket only, so 1 + 1 + 2 per image there |
 
-`ticket_images` is N+1: each `get_url` reads its row again through the session's rules
-before it signs (one query per URL). There is no batch form, and the app has no other way
-to sign (FEEDBACK.md). `full` halves it for the list, which signs thumbnails only; the
-ticket page asks for `full: true` for its one ticket.
+`ticket_images` was N+1: each `get_url` read its row again through the session's rules
+before it signed (one query per URL). Gone with the media routes, below.
+
+## Performance (media routes, VAN-708)
+
+Same perf seed (`sh ingress.sh <project> perf`, now with bytes), Cleo, 50 tickets and 100
+thumbnails on the page. Timed with Playwright (1440×900, a fresh browser context, no
+browser cache) and `query_log`.
+
+| load | queries | time | notes |
+|---|---|---|---|
+| list page, entity side | 1 `images` window (the rule's `OR EXISTS` and `ticket_id IN (…)`), plus `tickets`, `members`, `people` windows; **no action call** | 4 ms per query | a few repeats as the connection reopens signed in (StrictMode effects, reconnect) |
+| 100 thumbnails, cold (new session, no browser cache) | per thumbnail 1 `image_db` get (the access read), 1 `app_session` get, 1 `app_user` get: **300** | 405 ms from first to last thumbnail, 404 ms slowest | bytes from the server's byte cache (no binary read logged) |
+| sign-in click → all 100 thumbnails shown | the two rows above | **0.73 s** | Phase 1: 0.61 s for `ticket_images` alone, ~1 s with the page |
+| reload, same session | entity windows only; thumbnails from the browser cache (`private, max-age=300`) | **0.26 s** | 0 media requests reach the server |
+
+The list itself meets the budget (one entity query, no action). The cold thumbnails don't
+scale as well as they could: each media request reloads the session and its person from
+the cookie (no principal cache across requests), and the access read selects the whole
+row with its `creator.name`/`ticket.title` subqueries rather than id and `content_type`
+(FEEDBACK.md 30). Repeat views inside the 30 s decision cache and the 300 s browser cache
+cost nothing.
+
+`make_thumbnail` on an existing row (the desktop's Make thumbnail on an attached image)
+writes new `thumb_content` under the same id; the server's byte cache and browsers may
+serve the old thumbnail until they let go of it (owner-acknowledged gap, not worked
+around). The editor never hits it: a new upload is a new id and is shown only once ready.
+
+## Manual checks for the owner (media routes)
+
+1. Restart the Dev app (the API gets a new port), open the web app, sign in: the list's
+   thumbnails and the ticket page's images still show. (Uploads need `files_route.base_url`
+   updated to the new port first, as before.)
+2. In a scratch project, a `public` media route over a table with a video in a binary
+   column, and a page with `<video controls src="/media/<route>/<id>">`: in Safari and
+   Chrome it plays and seeks (Range, 206).

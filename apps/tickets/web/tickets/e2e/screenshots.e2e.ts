@@ -49,8 +49,9 @@ test("the ticket page with its images in place of the tokens", async ({ page, br
 test("the list with thumbnails and members", async ({ page, browser }) => {
   await as(page, browser, "ben");
   await page.goto("/");
+  // The new ticket's two, and the seed's two on ticket 1.
   const thumbs = page.locator(".thumbs img");
-  await expect(thumbs).toHaveCount(2);
+  await expect(thumbs).toHaveCount(4);
   await expect.poll(() => thumbs.evaluateAll((els) => els.every((e) => (e as HTMLImageElement).naturalWidth > 0))).toBe(true);
   await shot(page, "2-list");
 });

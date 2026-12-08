@@ -17,10 +17,6 @@ columns:
   created_at: { type: timestamp }
   size: { type: bytes }
   thumb_size: { type: bytes }
-  # Binary so draft_urls can sign through this key: a draft's URLs are read through
-  # the draft rule, never image_db's.
-  content: { type: binary }
-  thumb_content: { type: binary }
 deny:
   actions: [insert, update, delete, delete_all, import]
 invariants:
