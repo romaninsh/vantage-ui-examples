@@ -9,6 +9,7 @@ vars:
   pending:  { record: image_db, id: "019a0000-0000-7000-8000-0000000000b1" }
   cleo_img: { record: image_db, id: "019a0000-0000-7000-8000-0000000000c1" }
   attached: { record: image_db, id: "019a0000-0000-7000-8000-0000000000a1" }
+  photo:    { record: image_db, id: "019a0000-0000-7000-8000-0000000000b3" }
 
 scenarios:
   thumbnail:
@@ -54,6 +55,39 @@ scenarios:
           - uploaded.error.contains("improper image header")
           - uploaded.thumb_size == ()
           - result.state == "failed"
+
+  # workflow/make_thumbnails picks up every uploaded image without a thumbnail: the
+  # ones whose editor closed before it asked. It runs as an admin, like the worker.
+  workflow:
+    session: { app: tickets, uid: "1", is_admin: true, name: Ada Admin }
+    stub:
+      render_thumbnail: { ok: true }
+    steps:
+      - step: Ben's second upload lands, but his tab closes before the thumbnail call
+        before: 'table("image_db").patch("019a0000-0000-7000-8000-0000000000b3", #{ state: "uploaded" });'
+        do: '1'
+      - step: The workflow makes both thumbnails
+        do: { workflow: make_thumbnails }
+        assert:
+          - result.processed == 2
+          - uploaded.state == "ready"
+          - uploaded.thumb_size == 228
+          - photo.state == "ready"
+          - photo.thumb_size == 228
+          - 'table("image_db").where("state", "uploaded").count() == 0'
+        what_if: [magick-down]
+
+  magick-down:
+    steps:
+      - step: ImageMagick fails on both; each leaves the set as failed
+        stub:
+          render_thumbnail: { fails: "magick: no such service" }
+        do: { workflow: make_thumbnails }
+        assert:
+          - uploaded.state == "failed"
+          - photo.state == "failed"
+          - photo.error.contains("no such service")
+          - 'table("image_db").where("state", "uploaded").count() == 0'
 
   admin:
     session: { app: tickets, uid: "1", is_admin: true, name: Ada Admin }

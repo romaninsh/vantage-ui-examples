@@ -10,8 +10,10 @@ INSERT INTO app_user (id, name, login, password_hash, is_admin) VALUES
  (1, 'Ada Admin',  'ada',  '$argon2id$v=19$m=19456,t=2,p=1$/NZRcRpGl/WAnk0U9DzPQg$ueVIoNXHwUysN/qIX5T2dAyl7y/lf2lW4+OCvDcErbY', true),
  (2, 'Ben Brook',  'ben',  '$argon2id$v=19$m=19456,t=2,p=1$/NZRcRpGl/WAnk0U9DzPQg$ueVIoNXHwUysN/qIX5T2dAyl7y/lf2lW4+OCvDcErbY', false),
  (3, 'Cleo Croft', 'cleo', '$argon2id$v=19$m=19456,t=2,p=1$/NZRcRpGl/WAnk0U9DzPQg$ueVIoNXHwUysN/qIX5T2dAyl7y/lf2lW4+OCvDcErbY', false),
- (4, 'Dan Doyle',  'dan',  '$argon2id$v=19$m=19456,t=2,p=1$/NZRcRpGl/WAnk0U9DzPQg$ueVIoNXHwUysN/qIX5T2dAyl7y/lf2lW4+OCvDcErbY', false);
-SELECT setval(pg_get_serial_sequence('app_user', 'id'), 4);
+ (4, 'Dan Doyle',  'dan',  '$argon2id$v=19$m=19456,t=2,p=1$/NZRcRpGl/WAnk0U9DzPQg$ueVIoNXHwUysN/qIX5T2dAyl7y/lf2lW4+OCvDcErbY', false),
+-- workflow/make_thumbnails runs as the worker on the server. No password: it never signs in.
+ (5, 'Thumbnail worker', 'worker@tickets', NULL, true);
+SELECT setval(pg_get_serial_sequence('app_user', 'id'), 5);
 
 -- Ben reports ticket 1 and assigned it to Cleo (a member). Cleo reports ticket 2 alone.
 -- Dan is on nothing.

@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# make_thumbnail as a row action of image_db, for workflow/make_thumbnails: the
+# workflow hands it the record as `row`. make_thumbnail sets `state` to ready or
+# failed either way, which takes the image out of the workflow's set.
+kind: script
+table: image_db
+label: Make thumbnail
+icon: Image
+when: 'row.state == "uploaded"'
+body: |
+  actions.make_thumbnail(#{ id: row.id })
