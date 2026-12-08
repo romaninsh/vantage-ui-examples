@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./workflow-schema-1.json
+# Every uploaded image without a thumbnail gets one: the editor asks right after
+# confirm_upload, and this catches the uploads whose tab closed before it did.
+# make_thumbnail's write (ready or failed) is the ack: the image leaves the set.
+source: image_db
+where: 'table.where("state", "uploaded").where("thumb_size", "is", null())'
+action: thumbnail_uploaded
+# The worker is an admin, so make_thumbnail takes any uploader's image.
+run_as: { login: worker@tickets, name: Thumbnail worker, is_admin: "true" }

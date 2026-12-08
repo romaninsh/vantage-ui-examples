@@ -31,6 +31,17 @@ People (password `flags-demo-pw` for each; the web sign-in lists them as demo us
    `application.yaml` to the `tickets` API's address from the Services sheet: the Dev app
    picks a new port on every run.
 
+## Thumbnails workflow
+
+`workflow/make_thumbnails.yaml` makes the thumbnail of every `uploaded` image that has
+none: the uploads whose editor closed before it asked. The `local` profile is
+`local: true`, so the desktop starts it with the project (Services sheet, under
+Workflows). On a server it runs as `worker@tickets`, a seeded admin with no password:
+
+```sh
+vantage-server workflows make_thumbnails
+```
+
 ## Web app
 
 `web/tickets/`, served by the `tickets` API. Start its build container from the desktop

@@ -22,7 +22,8 @@ session:
   signed_out: [sign_in]
 
 profiles:
-  local: {}
+  # local: the desktop starts workflow/make_thumbnails with the project.
+  local: { local: true }
 
 # vantage-server's signed file route: serves the DB store's files for get_url and
 # presign_put. The secret is a profile secret (SECRET_FILES_ROUTE_KEY, 32+ bytes).
