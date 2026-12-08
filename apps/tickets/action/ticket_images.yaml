@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The image URLs for a page of tickets, in one call (goal 9; ADR 0022: URLs come from
+# actions, not columns). Only tickets the caller reads count: the ticket and image
+# rules apply here (no exception), so a ticket the caller can't read is skipped and
+# gives nothing. Signed URLs are stable within the hour (get_url rounds the expiry).
+#
+# Each get_url reads its row again before it signs, so every URL costs a query. The
+# list asks for thumbnails only (`full` left out); the ticket page asks for
+# `full: true`, which adds each original's URL.
+#
+# Returns #{ images: [#{ ticket_id, id, url, thumb_url }] }: a script hands its caller
+# a map, not a bare list. `url` is () unless `full`. Ids may come as text (the web
+# client sends ids as strings).
+kind: script
+label: Ticket images
+params:
+  ids: { type: array }
+  full: { type: bool, required: false }
+body: |
+  if args.ids == () || args.ids.len() == 0 { return #{ images: [] }; }
+  if args.ids.len() > 100 { fail("Ask for at most 100 tickets at a time"); }
+  let full = args.full == true;
+  let ids = args.ids.map(|v| if type_of(v) == "string" { parse_int(v) } else { v });
+  let readable = [];
+  for t in table("ticket").where("id", "in", ids).list() { readable.push(t.id); }
+  let images = [];
+  if readable.len() == 0 { return #{ images: images }; }
+  let db = table("image_db");
+  for img in db.where("ticket_id", "in", readable).sort("created_at", "asc").list() {
+    let thumb = if img.thumb_size == () { () } else {
+      db.action("get_url", #{ id: img.id, column: "thumb_content" })
+    };
+    let url = if full { db.action("get_url", #{ id: img.id, column: "content" }) } else { () };
+    images.push(#{ ticket_id: img.ticket_id, id: img.id, url: url, thumb_url: thumb });
+  }
+  #{ images: images }

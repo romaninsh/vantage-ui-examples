@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The session's own memberships: a read-only second key over ticket_member, whose rule
+# reads only its own columns. `ticket`'s rule narrows through it. Through
+# `ticket_member` itself it couldn't: that table's rule goes through `ticket`, and two
+# rules reaching each other through relations are refused as a cycle.
+datasource: app
+table: ticket_member
+title: My membership
+columns:
+  id: { type: int, flags: [id, auto] }
+  ticket_id: { type: int }
+  user_id: { type: int }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+invariants:
+  id:
+    script: |
+      table.where("user_id", parse_int(session.uid));

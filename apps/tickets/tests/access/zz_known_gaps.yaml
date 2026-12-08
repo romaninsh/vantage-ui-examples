@@ -1,0 +1,23 @@
+# Cases the access runner gets wrong today; each expectation is the right one, and
+# FEEDBACK.md says what the runner does instead.
+app: tickets
+table: ticket_member
+cases:
+  # The rule refuses this insert only at commit, when it checks the stored row
+  # against the session's set; the runner rolls back before that check, so it
+  # reports "allowed, then not visible". A real write is refused: run_data_script
+  # as Dan gets "record does not belong to this set".
+  - name: a stranger adds nobody to a ticket they can't read
+    as: user.dan
+    insert: { ticket_id: 1, user_id: 1 }
+    expect: refused
+
+  # Refused as it should be, but the runner then reports the row changed ("isn't
+  # as it was after the revert") and the run dirty, though the row in Postgres is
+  # untouched. Seen only on image_db, the table with binary columns.
+  - name: another user can't delete a draft
+    as: user.cleo
+    table: image_db
+    record: { name: ben-draft.png }
+    delete: true
+    expect: refused

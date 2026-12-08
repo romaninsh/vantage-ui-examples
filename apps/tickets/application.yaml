@@ -1,0 +1,38 @@
+# Tickets: a Jira-like tracker that proves file storage (the DB store: images in
+# `image_db`, bytes in the row). The desktop is the admin; people sign in to the
+# `tickets` API (web frontend later).
+home: tickets
+
+# Who the desktop acts as: the title-bar picker over people.
+user:
+  table: person
+  label: name
+
+session:
+  table: session
+  identity: user
+  # A view (MCP `session`, an assume) has no row and no expiry.
+  valid: 'session.assumed || session.expires_at > now()'
+  # `uid` is text in every session (the session table's link column is text).
+  desktop: '#{ uid: if user_id == () { () } else { `${user_id}` }, name: user, is_admin: true }'
+  fields:
+    uid: {}
+    name: {}
+    is_admin: {}
+  signed_out: [sign_in]
+
+profiles:
+  local: {}
+
+# vantage-server's signed file route: serves the DB store's files for get_url and
+# presign_put. The secret is a profile secret (SECRET_FILES_ROUTE_KEY, 32+ bytes).
+files_route:
+  # The tickets API's address this run, from api_status. It CHANGES EVERY RUN: the
+  # Dev app gives the API a free port when it opens the project, so update it after
+  # a restart. A profile can't carry it either (`profiles.local` takes no extra keys,
+  # and API_PUBLIC_URL in .env.local would be just as stale). A framework fix for a
+  # stable address is pitched separately; then this goes back to
+  # ${profile.api_public_url}. (A change here can take a while to reach the signer;
+  # see FEEDBACK.md.)
+  base_url: http://127.0.0.1:55192
+  secret: ${secret.files_route_key}

@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# The admin adds users here (goal 1). Add goes through a form that sets the password;
+# the binder's own Add has no password field.
+title: Users
+body:
+  - kind: binder
+    name: users
+    observe: user
+    params:
+      default_sort: { column: name, direction: asc }
+      allow_add: false
+      columns:
+        name: { label: Name }
+        login: { label: Login }
+        is_admin: { label: Admin }
+      toolbar:
+        - label: Add user
+          icon: UserPlus
+          action: |
+            let f = actions.add_user_form();
+            actions.add_user(f);

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One thumbnail run per read: `where("input", path).where("output", path)` has
+# scripts/thumbnail resize the original to fit 320x320 and stamp the logo in the corner
+# (the output keeps the original's format), written over `output`. A failure throws the
+# script's stderr. Read by render_thumbnail only.
+datasource: magick
+title: Thumbnail run
+columns:
+  id: { type: string, flags: [id] }
+  input: { type: string }
+  output: { type: string }
+cmd:
+  rhai: |
+    let input = ();
+    let output = ();
+    for c in conditions {
+      if c.field == "input" { input = c.value; }
+      if c.field == "output" { output = c.value; }
+    }
+    if input == () || output == () { return []; }
+    // Only files save_to_file made, in a run's temp dir: never any other host path.
+    for p in [input, output] {
+      if !p.contains("/vantage-run-") || p.contains("..") { throw `not a run's temp file: ${p}`; }
+    }
+    let out = run([input, output]);
+    if out.exit_code != 0 { throw out.stderr; }
+    [#{ id: output, input: input, output: output }]

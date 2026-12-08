@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The desktop admin adds an image to a ticket from a file on disk (goal 5, mockup h):
+# the bytes go straight into the row with put_file, the thumbnail is made, then the
+# image is attached, its token appended to the description and the epoch raised.
+kind: script
+table: ticket
+label: Upload image
+icon: FilePlus
+body: |
+  import "images" as images;
+  if !session.is_desktop() { fail("Images are uploaded this way on the desktop only"); }
+  let f = actions.upload_image_form(row);
+  let file = f.file;
+  if !images::accepted(file.content_type) { fail("Only JPG, PNG and WebP images can be uploaded"); }
+  let ticket_id = parse_int(`${row.id}`);
+  let creator = if session.uid == () { () } else { images::uid_of(session.uid) };
+  let image_rows = table("image_db");
+  let id = image_rows.insert(#{
+    name: file.name, content_type: file.content_type, state: "uploaded",
+    created_by: creator, created_at: now(), size: file.size,
+  });
+  image_rows.action("put_file", #{ id: id, column: "content", path: file.path });
+  let thumb = actions.make_thumbnail(#{ id: id });
+  if thumb.state != "ready" {
+    fail(`The thumbnail failed (${thumb.error}); the image is kept as a draft`);
+  }
+  // atomic: the image joins the ticket, and the description names it, in one step;
+  // otherwise a ticket could show a token for an image it doesn't have.
+  atomic {
+    let ticket = table("ticket").get(ticket_id);
+    image_rows.patch(id, #{ ticket_id: ticket_id });
+    table("ticket").patch(ticket_id, #{
+      description: `${ticket.description}\n![](image:${id})`,
+      epoch: ticket.epoch + 1,
+    });
+  }
+  toast(`${file.name} added to the ticket`, "success");

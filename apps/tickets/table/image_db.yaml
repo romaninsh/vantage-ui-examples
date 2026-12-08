@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The DB store: one row per image, the original in `content` and the thumbnail in
+# `thumb_content`. A draft has no ticket yet. Lists leave the bytes out; a get of
+# one row reads them.
+datasource: app
+title: Image (DB store)
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title, searchable] }
+  content_type: { type: string }
+  ticket_id: { type: int, label: Ticket, references: ticket }
+  state: { type: string, enum: [pending, uploaded, ready, failed] }
+  error: { type: string }
+  created_by: { type: int, label: Created by, references: { table: person, kind: has_one, name: creator } }
+  # Names for grids, beside the ids.
+  creator.name: { type: string, label: Created by }
+  ticket.title: { type: string, label: Ticket }
+  created_at: { type: timestamp, time_precision: minutes }
+  size: { type: bytes }
+  thumb_size: { type: bytes }
+  content: { type: binary }
+  thumb_content: { type: binary }
+  stage: { type: string, label: Draft or attached, lazy: 'if row.ticket_id == () { "draft" } else { "attached" }' }
+references:
+  # The same link as `ticket_id`, as a has_many: a rule's `exists()` follows
+  # has_many relations only.
+  of_ticket: { table: ticket, kind: has_many, keys: { id: ticket_id } }
+invariants:
+  id:
+    # A draft is its uploader's alone; an attached image follows its ticket, so a
+    # member added later sees it. The admin sees every image. A new image is the
+    # caller's own draft.
+    #
+    # The image actions are excepted, here and in production: each body checks the
+    # image is the caller's own draft (or the caller is an admin) before it touches
+    # it, and that check is what scenario tests prove. Without the exceptions no
+    # scenario could run them: a scenario's memory store refuses or() (FEEDBACK.md).
+    # The rule itself guards every other path (the API's entities, MCP) and is
+    # proved by tests/access/drafts.yaml.
+    script: |
+      if !session.is_admin {
+        let me = parse_int(session.uid);
+        table.where(|t| or(and(t.where("created_by", me), t.where("ticket_id", "is", null())), t.ref("of_ticket").exists()));
+        table.before_insert(|record| {
+          if record.created_by != me { throw "A new image is the uploader's own" }
+          if record.ticket_id != () { throw "A new image starts as a draft" }
+        });
+      }
+    exceptions:
+      - { type: action, name: start_upload }
+      - { type: action, name: confirm_upload }
+      - { type: action, name: delete_draft }
+      - { type: action, name: make_thumbnail }
+      - { type: action, name: save_ticket }
+      - { type: action, name: delete_ticket }

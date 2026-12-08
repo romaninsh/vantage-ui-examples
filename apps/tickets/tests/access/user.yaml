@@ -1,0 +1,22 @@
+# Users are added on the desktop (its own session opens the identity table). Every
+# signed-in session, the web admin's included, reaches `user` only through the
+# session built-ins.
+app: tickets
+table: user
+cases:
+  - name: no signed-in session creates a user
+    as: "*"
+    insert: { name: Eve Evans, login: eve }
+    expect: refused
+
+  - name: no signed-in session makes itself admin
+    as: user.ben
+    record: { login: ben }
+    patch: { is_admin: true }
+    expect: refused
+
+  - name: a signed-in session reads people through person, never their password
+    as: user.ben
+    table: person
+    record: { login: ada }
+    read: { visible: true, columns: { name: shown } }

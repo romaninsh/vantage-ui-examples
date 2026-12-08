@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Open an image's thumbnail in the browser through a short-lived signed URL.
+kind: script
+table: image_db
+label: Open thumbnail
+icon: ExternalLink
+when: 'row.thumb_size != ()'
+body: |
+  if row.thumb_size == () { fail("This image has no thumbnail yet"); }
+  let url = table("image_db").action("get_url", #{ id: row.id, column: "thumb_content" });
+  open_url(url);

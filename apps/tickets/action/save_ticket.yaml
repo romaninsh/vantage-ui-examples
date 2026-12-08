@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Save a ticket, new or edited (goal 7).
+# atomic: the epoch check, the ticket's new text, the images attached and the
+# images deleted must land together. A half-done save would leave a description
+# naming images that aren't attached, or delete images another editor still shows.
+#
+# The ticket, member and image rules are lifted for this action (it attaches
+# drafts, which moves them out of the draft rule's set); the body checks the
+# caller reads the ticket and owns every draft it attaches.
+kind: script
+label: Save ticket
+atomic: true
+params:
+  id: { type: int, required: false }
+  title: { type: string }
+  description: { type: string, required: false }
+  assignee_id: { type: int, required: false }
+  epoch: { type: int }
+body: |
+  import "images" as images;
+  import "tokens" as tokens;
+  let me = images::uid_of(session.uid);
+  let admin = session.is_admin;
+  let description = tokens::clean(args.description);
+  let refs = tokens::ids(description);
+  let tickets = table("ticket");
+  let image_rows = table("image_db");
+  let id = args.id;
+  let reporter = me;
+  if id == () {
+    if args.epoch != 0 { fail("A new ticket starts at epoch 0"); }
+    id = tickets.insert(#{
+      title: args.title, description: description, reporter_id: me,
+      assignee_id: args.assignee_id, epoch: 1, created_at: now(),
+    });
+  } else {
+    let ticket = tickets.get(id);
+    let member = table("ticket_member").where("ticket_id", id).where("user_id", me).count() > 0;
+    if ticket == () || !(admin || ticket.reporter_id == me || member) { fail("No such ticket"); }
+    reporter = ticket.reporter_id;
+    // The epoch check, safe against a concurrent save (there is no compare-and-set
+    // patch, ADR 0020). The first write takes the ticket row's lock, which Postgres
+    // holds until this atomic run ends, so a second save of the same ticket waits
+    // here. The read after it is a new statement, and under READ COMMITTED it sees
+    // every save committed before this run got the lock. Two saves from the same
+    // epoch: the second waits, then reads the raised epoch and fails, and its
+    // rollback undoes the lock write too.
+    tickets.patch(id, #{ saved_at: now() });
+    let locked = tickets.get(id);
+    if locked.epoch != args.epoch { fail("Changes were saved by someone else; reload and apply yours again"); }
+    tickets.patch(id, #{
+      title: args.title, description: description, assignee_id: args.assignee_id,
+      epoch: args.epoch + 1,
+    });
+    for img in image_rows.where("ticket_id", id).list() {
+      if !refs.contains(img.id) { image_rows.delete(img.id); }
+    }
+  }
+  for ref in refs {
+    let img = image_rows.get(ref);
+    if img == () { fail("An image in the description doesn't exist"); }
+    if img.ticket_id == id { continue; }
+    if img.ticket_id != () || img.created_by != me { fail("An image in the description isn't one of your drafts"); }
+    if img.state != "ready" { fail(`The thumbnail of ${img.name} isn't ready yet`); }
+    image_rows.patch(ref, #{ ticket_id: id });
+  }
+  let assignee = args.assignee_id;
+  if assignee != () && assignee != reporter {
+    let members = table("ticket_member");
+    if members.where("ticket_id", id).where("user_id", assignee).count() == 0 {
+      members.insert(#{ ticket_id: id, user_id: assignee });
+    }
+  }
+  let epoch = if args.id == () { 1 } else { args.epoch + 1 };
+  #{ id: id, epoch: epoch }

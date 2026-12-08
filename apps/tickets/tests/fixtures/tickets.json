@@ -1,0 +1,35 @@
+{
+  "user": [
+    { "id": 1, "name": "Ada Admin", "login": "ada", "is_admin": true },
+    { "id": 2, "name": "Ben Brook", "login": "ben", "is_admin": false },
+    { "id": 3, "name": "Cleo Croft", "login": "cleo", "is_admin": false },
+    { "id": 4, "name": "Dan Doyle", "login": "dan", "is_admin": false }
+  ],
+  "ticket": [
+    { "id": 1, "title": "Login page is slow", "description": "It takes 8 s to sign in.\n![](image:019a0000-0000-7000-8000-0000000000a1)", "reporter_id": 2, "assignee_id": 3, "epoch": 3, "created_at": "2026-01-01T00:00:00Z",
+      "members": [ { "id": 1, "user_id": 3 } ] },
+    { "id": 2, "title": "Logo is blurry", "description": "Soft on retina screens.", "reporter_id": 3, "epoch": 1, "created_at": "2026-01-01T00:00:00Z" }
+  ],
+  "image_db": [
+    { "id": "019a0000-0000-7000-8000-0000000000b1", "name": "shot.png", "content_type": "image/png", "state": "pending", "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 228,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } },
+    { "id": "019a0000-0000-7000-8000-0000000000b2", "name": "big.png", "content_type": "image/png", "state": "pending", "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 999,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } },
+    { "id": "019a0000-0000-7000-8000-0000000000b3", "name": "photo.jpg", "content_type": "image/jpeg", "state": "pending", "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 228,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } },
+    { "id": "019a0000-0000-7000-8000-0000000000b4", "name": "never-sent.png", "content_type": "image/png", "state": "pending", "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 228 },
+    { "id": "019a0000-0000-7000-8000-0000000000b5", "name": "broken.png", "content_type": "image/png", "state": "failed", "error": "magick: improper image header", "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 228,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } },
+    { "id": "019a0000-0000-7000-8000-0000000000b6", "name": "uploaded.png", "content_type": "image/png", "state": "uploaded", "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 228,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } },
+    { "id": "019a0000-0000-7000-8000-0000000000b7", "name": "ready.png", "content_type": "image/png", "state": "ready", "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 228, "thumb_size": 228,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" },
+      "thumb_content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } },
+    { "id": "019a0000-0000-7000-8000-0000000000c1", "name": "cleo.png", "content_type": "image/png", "state": "ready", "created_by": 3, "created_at": "2026-01-01T00:00:00Z", "size": 228, "thumb_size": 228,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" },
+      "thumb_content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } },
+    { "id": "019a0000-0000-7000-8000-0000000000a1", "name": "attached.png", "content_type": "image/png", "state": "ready", "ticket_id": 1, "created_by": 2, "created_at": "2026-01-01T00:00:00Z", "size": 228, "thumb_size": 228,
+      "content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" },
+      "thumb_content": { "$binary": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAq0lEQVR42u3ZPQ6AMAiG4V7Gk3ltZxcPUVdjYn8o2ELeL2EzgWcyhZQIIarJOZ+lWm7gbb+OZ9UA7++XGVwKmAL5GmIE8Aui1FwDYAppaawFUEe0NtUEqCF6GmoDVBCuAb3NLABihKSRFUCEcA2QNrEEdCEAABgA1AaYXQAAAAAAwBbAnxgAAF5kawDcP+rZC60CcL9aDLHcDbFeD3HgCHNiCnHkC3NmJcR5bqOu8+MUIMuuAAAAAElFTkSuQmCC" } }
+  ]
+}

@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+kind: form
+dialog:
+  title: Upload image
+  description: "The image is added to '${row.title}' and its token appended to the description."
+  confirm_label: Upload
+  size: sm
+form:
+  fields:
+    - { name: file, type: file, label: Image, accept: [jpg, png, webp], max_size: 20MB }

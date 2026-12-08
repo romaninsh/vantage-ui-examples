@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The admin adds a user on the desktop (goal 1): the identity table opens only to
+# the desktop's own session, and only set_password writes the hash.
+# Called as actions.add_user(actions.add_user_form()).
+kind: script
+label: Add user
+body: |
+  if !session.is_desktop() { fail("Users are added on the desktop"); }
+  if args.password == () || args.password.len() < 8 { fail("Use at least 8 characters"); }
+  let id = table("user").insert(#{ name: args.name, login: args.login, is_admin: args.is_admin == true });
+  session.set_password(id, args.password);
+  #{ id: id }

@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: app
+title: Ticket
+columns:
+  id: { type: int, flags: [id, auto] }
+  title: { type: string, flags: [title, mandatory, searchable] }
+  description: { type: string }
+  reporter_id: { type: int, label: Reporter, flags: [mandatory], references: { table: person, kind: has_one, name: reporter } }
+  assignee_id: { type: int, label: Assignee, references: { table: person, kind: has_one, name: assignee } }
+  # The people's names for grids (the id columns stay for forms and the API).
+  reporter.name: { type: string, label: Reporter }
+  assignee.name: { type: string, label: Assignee }
+  epoch: { type: int, default: 0 }
+  created_at: { type: timestamp, time_precision: minutes }
+  saved_at: { type: timestamp, time_precision: minutes }
+references:
+  members: { table: ticket_member, kind: has_many, foreign_key: ticket_id }
+  images: { table: image_db, kind: has_many, foreign_key: ticket_id }
+  # The session's own membership rows, for the rule below.
+  access: { table: ticket_access, kind: has_many, foreign_key: ticket_id }
+invariants:
+  id:
+    # A ticket is visible to its reporter and its members; an admin sees all.
+    # Only the reporter or an admin deletes one, and the reporter never changes.
+    #
+    # save_ticket and delete_ticket are excepted; their bodies check the caller is
+    # the reporter, a member or an admin (scenario tests prove those checks; a
+    # scenario's memory store refuses or(), FEEDBACK.md).
+    script: |
+      if !session.is_admin {
+        let me = parse_int(session.uid);
+        table.where(|t| or(t.where("reporter_id", me), t.ref("access").where("user_id", me).exists()));
+        table.before_insert(|record| if record.reporter_id != me { throw "A new ticket's reporter is the person creating it" });
+        table.before_update(|record, stored| if record.reporter_id != stored.reporter_id { throw "The reporter of a ticket doesn't change" });
+        table.before_delete(|id, row| if row.reporter_id != me { throw "Only the reporter or an admin deletes a ticket" });
+      }
+    exceptions:
+      - { type: action, name: save_ticket }
+      - { type: action, name: delete_ticket }

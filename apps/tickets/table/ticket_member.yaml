@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: app
+title: Member
+columns:
+  id: { type: int, flags: [id, auto] }
+  ticket_id: { type: int, label: Ticket, flags: [mandatory], references: ticket }
+  user_id: { type: int, label: User, flags: [mandatory], references: { table: person, kind: has_one, name: user } }
+  user.name: { type: string, label: Name }
+  ticket.title: { type: string, label: Ticket }
+references:
+  # The same link as `ticket_id`, as a has_many: a rule's `exists()` follows
+  # has_many relations only.
+  of_ticket: { table: ticket, kind: has_many, keys: { id: ticket_id } }
+invariants:
+  id:
+    # The members of the tickets the session reads; anyone who reads a ticket adds
+    # members to it. Only an admin removes a member, and never themselves.
+    # save_ticket adds the assignee, and delete_ticket removes a ticket's members with
+    # it; each body checks the caller may do that.
+    script: |
+      let me = parse_int(session.uid);
+      let admin = session.is_admin;
+      if !admin {
+        table.where(|t| t.ref("of_ticket").exists());
+        // The set is judged on the stored rows after the write, so a membership row
+        // for yourself would put its own ticket into your set: a stranger could add
+        // themselves to any ticket. Adding yourself is refused outright.
+        table.before_insert(|record| if record.user_id == me { throw "You can't add yourself to a ticket" });
+      }
+      table.before_delete(|id, row| {
+        if row.user_id == me { throw "Nobody removes themselves from a ticket" }
+        if !admin { throw "Only an admin removes a member" }
+      });
+    exceptions:
+      - { type: action, name: save_ticket }
+      - { type: action, name: delete_ticket }

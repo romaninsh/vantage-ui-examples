@@ -1,0 +1,35 @@
+#!/bin/sh
+# scripts/thumbnail <input> <output>: the thumbnail of the image file <input> (fit into
+# 320x320, never enlarged, the logo stamped bottom right) written to <output>, in the
+# input's format. The `magick` cmd datasource runs it; stderr explains a failure.
+#
+# Where ImageMagick runs, picked here so the app needs one datasource for both:
+# - in the composer stack's `tickets-magick` container when docker reaches it (the desktop;
+#   the files go in and out with `docker cp`, since Colima shares no temp folder);
+# - otherwise as a local process (the cloud image installs ImageMagick): `magick` (IM 7)
+#   or `convert` (IM 6, Debian's package).
+set -eu
+in="${1:?input file}"
+out="${2:?output file}"
+here="$(cd "$(dirname "$0")/.." && pwd)"
+resize() { "$@" "$src" -auto-orient -thumbnail '320x320>' "$logo" -gravity southeast -geometry +6+6 -composite "$dst"; }
+
+if command -v docker >/dev/null 2>&1 \
+  && [ "$(docker inspect -f '{{.State.Running}}' tickets-magick 2>/dev/null)" = "true" ]; then
+  job="/work/$(basename "$out")"
+  docker cp "$in" "tickets-magick:$job.in"
+  src="$job.in" dst="$job.out" logo=/assets/logo.png
+  status=0
+  resize docker exec tickets-magick magick || status=$?
+  [ "$status" -eq 0 ] && docker cp "tickets-magick:$job.out" "$out" || status=$?
+  docker exec tickets-magick rm -f "$job.in" "$job.out" || true
+  exit "$status"
+fi
+
+src="$in" dst="$out" logo="$here/assets/logo.png"
+if command -v magick >/dev/null 2>&1; then resize magick
+elif command -v convert >/dev/null 2>&1; then resize convert
+else
+  echo "no ImageMagick: neither the tickets-magick container nor a magick/convert command" >&2
+  exit 127
+fi

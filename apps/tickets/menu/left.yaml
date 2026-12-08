@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: Tickets
+items:
+  - page: tickets
+    label: Tickets
+    icon: ClipboardList
+  - page: images
+    label: Images
+    icon: Image
+  - page: members
+    label: Members
+    icon: Users
+  - page: users
+    label: Users
+    icon: CircleUser

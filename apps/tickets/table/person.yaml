@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# People as every signed-in user sees them (assignee and member pickers, names on
+# tickets): a read-only second key over the identity table, with no secret column.
+datasource: app
+table: app_user
+title: Person
+columns:
+  id: { type: int, flags: [id, auto] }
+  name: { type: string, flags: [title, searchable] }
+  login: { type: string, flags: [searchable] }
+deny:
+  actions: [insert, update, delete, delete_all, import]

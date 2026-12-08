@@ -1,0 +1,109 @@
+# Who sees and writes which ticket (spec §17 goals 1 and 2), over the `tickets` API.
+# Seed: ticket 1 "Login page is slow" is Ben's, with Cleo as a member;
+# ticket 2 "Logo is blurry" is Cleo's alone; Dan is on nothing; Ada is the admin.
+app: tickets
+table: ticket
+cases:
+  - name: the reporter sees their ticket
+    as: user.ben
+    record: { title: Login page is slow }
+    read: { visible: true }
+
+  - name: a member sees the ticket
+    as: user.cleo
+    record: { title: Login page is slow }
+    read: { visible: true }
+
+  - name: a stranger is refused by id
+    as: user.dan
+    record: { title: Login page is slow }
+    read: { visible: false }
+
+  - name: a stranger's list has no ticket of others
+    as: user.dan
+    list: { count: 0 }
+
+  - name: the reporter's list has only their tickets and the ones they are on
+    as: user.ben
+    list: { count: 1 }
+
+  - name: the admin sees every ticket
+    as: admin.ada
+    list: { count: 2 }
+
+  - name: anyone creates a ticket as its reporter
+    as: user.dan
+    insert: { title: Printer on fire, description: "", reporter_id: 4, epoch: 0 }
+    expect: { allowed: true, then: { visible: true } }
+
+  - name: nobody creates a ticket in someone else's name
+    as: user.dan
+    insert: { title: Printer on fire, description: "", reporter_id: 2, epoch: 0 }
+    expect: refused
+
+  - name: a stranger can't edit a ticket
+    as: user.dan
+    record: { title: Login page is slow }
+    patch: { title: Mine now }
+    expect: refused
+
+  - name: a member deletes no ticket
+    as: user.cleo
+    record: { title: Login page is slow }
+    delete: true
+    expect: refused
+
+  - name: the reporter deletes their ticket
+    as: user.cleo
+    record: { title: Logo is blurry }
+    delete: true
+    expect: allowed
+
+  - name: the members of a ticket are read through it
+    as: user.ben
+    table: ticket_member
+    list: { count: 1 }
+
+  - name: a stranger sees no member
+    as: user.dan
+    table: ticket_member
+    list: { count: 0 }
+
+  - name: a member adds another user
+    as: user.cleo
+    table: ticket_member
+    insert: { ticket_id: 1, user_id: 4 }
+    expect: { allowed: true, then: { visible: true } }
+
+  - name: the reporter adds another user
+    as: user.ben
+    table: ticket_member
+    insert: { ticket_id: 1, user_id: 4 }
+    expect: allowed
+
+  - name: a stranger can't add themselves to a ticket
+    as: user.dan
+    table: ticket_member
+    insert: { ticket_id: 1, user_id: 4 }
+    expect: refused
+
+  - name: nobody removes themselves
+    as: user.cleo
+    table: ticket_member
+    record: { ticket_id: 1, user_id: 3 }
+    delete: true
+    expect: refused
+
+  - name: the reporter can't remove a member
+    as: user.ben
+    table: ticket_member
+    record: { ticket_id: 1, user_id: 3 }
+    delete: true
+    expect: refused
+
+  - name: the admin removes others
+    as: admin.ada
+    table: ticket_member
+    record: { ticket_id: 1, user_id: 3 }
+    delete: true
+    expect: allowed

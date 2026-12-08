@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Step 1 of an upload from the web editor: a pending draft of the caller's, and a
+# signed URL the browser PUTs the bytes to (vantage-server's file route).
+# image_db's rule is lifted for this action: the body makes only the caller's own
+# draft.
+kind: script
+label: Start upload
+params:
+  name: { type: string }
+  content_type: { type: string }
+  size: { type: int }
+body: |
+  import "images" as images;
+  if !images::accepted(args.content_type) { fail("Only JPG, PNG and WebP images can be uploaded"); }
+  if args.size <= 0 || args.size > images::max_size() { fail("An image must be under 20 MB"); }
+  let me = images::uid_of(session.uid);
+  let id = table("image_db").insert(#{
+    name: args.name,
+    content_type: args.content_type,
+    state: "pending",
+    created_by: me,
+    created_at: now(),
+    size: args.size,
+  });
+  let put = table("image_db").action("presign_put", #{
+    id: id, column: "content", content_type: args.content_type, max_size: args.size,
+  });
+  #{ id: id, put_url: put.url, method: put.method, headers: put.headers }
