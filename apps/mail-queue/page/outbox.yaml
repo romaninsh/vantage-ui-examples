@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Outbox
+body:
+  - kind: binder
+    name: outbox
+    observe: mail_queue
+    params:
+      default_sort: { column: created_at, direction: desc }
+      filter: [state]
+      columns:
+        created_at: { label: Queued }
+        to_address: { label: To }
+        subject: { label: Subject }
+        notification_id: { label: Notification }
+        state: { label: State }
+        attempts: { label: Attempts }
+        last_error: { label: Last error }

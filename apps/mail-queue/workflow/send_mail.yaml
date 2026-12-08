@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./workflow-schema-1.json
+# Deliver every pending email, oldest first. deliver_email's `sent` write is the
+# ack. Email leaves the app, so the desktop never starts this on its own: start
+# it from the Services sheet, or on a server with `vantage-server workflows
+# send_mail` (or `run-workflow send_mail --once` from cron).
+source: mail_queue
+where: 'table.where("state", "pending")'
+action: deliver_email
+run_as: { login: mailer@shop.example }
+start: manual
+order_by: created_at
+# A failure is counted and retried with a backoff; after five the email is parked.
+columns: { attempts: attempts, last_error: last_error }
+max_attempts: 5
+# A notification queued twice is sent once: the second row finds its key claimed.
+dedup:
+  key: '${row.notification_id}'
+  table: mail_done
+  fields: { workflow: workflow, key: key, claimed_at: claimed_at, outcome: outcome, error: error }
+  keep: 7d

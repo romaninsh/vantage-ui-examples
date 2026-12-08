@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: mail
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  uid: { type: string, references: app_user }

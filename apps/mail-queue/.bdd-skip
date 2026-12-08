@@ -1,0 +1,7 @@
+Needs its SQLite file: `datasource/mail.yaml` opens `data/mail.db`, which
+ingress.sh makes and git ignores, so on a fresh checkout the app logs a connect
+ERROR and the shared "clean startup" check fails.
+
+Create the database, then run it explicitly:
+  apps/mail-queue/ingress.sh
+  cargo run -p test-framework -- apps/mail-queue

@@ -1,0 +1,7 @@
+services:
+  # Mailpit stands in for the mail provider: send_email posts to its HTTP API
+  # (/api/v1/send), and its web UI on the same port shows what arrived.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1::8025"

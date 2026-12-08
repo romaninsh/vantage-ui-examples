@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: sqlite
+description: The outbox and its delivery log (data/mail.db, made by ingress.sh)
+url: sqlite:data/mail.db

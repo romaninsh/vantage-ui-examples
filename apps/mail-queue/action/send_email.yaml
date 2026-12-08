@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The one call that leaves the app, in its own action so a scenario can stub it.
+# Throws when the provider refuses, after the insert's own retries.
+kind: script
+label: Send email
+params:
+  notification_id: { type: string }
+  to: { type: string }
+  subject: { type: string }
+  text: { type: string }
+body: |
+  table("mail_out").insert(#{
+    notification_id: args.notification_id,
+    to: args.to,
+    subject: args.subject,
+    text: args.text,
+  });

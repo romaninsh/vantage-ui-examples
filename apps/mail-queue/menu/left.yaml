@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+items:
+  - { page: outbox, label: Outbox, icon: Inbox }
+  - { page: deliveries, label: Deliveries, icon: Send }

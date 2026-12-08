@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One email to send. The app writes it `pending`; deliver_email sends it and sets
+# it `sent`. One notification can be queued twice (a retried checkout, a double
+# click): `notification_id` is what says two rows are the same email.
+datasource: mail
+title: Email
+columns:
+  id: { type: string, flags: [id] }
+  notification_id: { type: string, label: Notification }
+  to_address: { type: string, label: To, flags: [searchable] }
+  subject: { type: string, flags: [title, searchable] }
+  body: { type: string }
+  state: { type: string, enum: [pending, sent] }
+  created_at: { type: timestamp, time_precision: seconds }
+  # The workflow's bookkeeping: failures so far and the last one's message.
+  attempts: { type: int, default: 0 }
+  last_error: { type: string, label: Last error }
