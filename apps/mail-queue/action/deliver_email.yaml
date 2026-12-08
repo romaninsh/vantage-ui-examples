@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# send_mail's action: hand one queued email to the provider and mark it sent. The
+# `sent` write takes the row out of the workflow's set; a failure leaves it
+# pending, and the workflow counts it in `attempts`.
+kind: script
+table: mail_queue
+label: Send now
+icon: Send
+when: 'row.state == "pending"'
+body: |
+  actions.send_email(#{
+    notification_id: row.notification_id,
+    to: row.to_address,
+    subject: row.subject,
+    text: row.body,
+  });
+  table("mail_queue").patch(row.id, #{ state: "sent" });

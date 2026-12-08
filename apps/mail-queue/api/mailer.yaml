@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# Serves nothing. vantage-server needs an API to run the project's workflows:
+# `vantage-server workflows send_mail`.
+title: Mailer
+entities: []
+actions: []
+auth:
+  local: session

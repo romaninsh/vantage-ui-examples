@@ -1,0 +1,35 @@
+# workflow/send_mail over the outbox. Mailpit isn't here: send_email inserts into
+# mail_out's in-memory copy, or is stubbed to fail.
+fixtures: mail
+vars:
+  ana:       { record: mail_queue, id: m1 }
+  ana_again: { record: mail_queue, id: m2 }
+  dan:       { record: mail_queue, id: m3 }
+  cleo:      { record: mail_queue, id: m5 }
+
+scenarios:
+  deliver:
+    session: desktop
+    clock: 2026-12-01T09:10:00Z
+    steps:
+      - step: The mailer works through the outbox
+        do: { workflow: send_mail }
+        assert:
+          - result.processed == 2
+          - ana.state == "sent"
+          - dan.state == "sent"
+          # The same notification queued again: claimed already, so not sent.
+          - ana_again.state == "pending"
+          - 'table("mail_done").get("send_mail:n-1001").outcome == "done"'
+          - 'table("mail_done").get("send_mail:n-1002").outcome == "done"'
+          # Parked at max_attempts: not tried again.
+          - cleo.state == "pending"
+          - cleo.attempts == 5
+        what_if: [provider-refuses]
+
+  provider-refuses:
+    steps:
+      - step: Mailpit refuses Ana's email
+        stub:
+          send_email: { fails: "550 5.1.1 mailbox unavailable" }
+        fails: "550 5.1.1 mailbox unavailable"

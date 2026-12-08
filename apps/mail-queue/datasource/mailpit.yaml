@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# The composer's Mailpit. Vantage rewrites mailpit:8025 to the port docker
+# published (`vantage-server --compose` does the same).
+type: api-client
+description: Mailpit, the stand-in mail provider
+url: http://mailpit:8025

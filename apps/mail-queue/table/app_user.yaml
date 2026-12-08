@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Service identities. The mailer is the one send_mail runs as on a server.
+datasource: mail
+title: User
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  login: { type: string }

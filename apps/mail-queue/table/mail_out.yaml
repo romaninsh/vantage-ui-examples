@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Mailpit's send API: an insert here is one email handed to the provider. Nothing
+# is listed. The Message-ID comes from the notification, so a provider that
+# dedups by it takes a resend as the same email.
+datasource: mailpit
+title: Outgoing email
+columns:
+  id: { type: string, flags: [id] }
+  notification_id: { type: string }
+  to: { type: string }
+  subject: { type: string }
+  text: { type: string }
+api:
+  read: false
+  endpoint: /api/v1/send
+  insert:
+    method: POST
+    body: |
+      #{ From: #{ Name: "Corner Shop", Email: "orders@shop.example" },
+         To: [#{ Email: record.to }],
+         Subject: record.subject,
+         Text: record.text,
+         Headers: #{ "Message-ID": "<" + record.notification_id + "@shop.example>" } }

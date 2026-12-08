@@ -1,0 +1,16 @@
+# A shop's outgoing mail: the app queues a row in `mail_queue`, and
+# workflow/send_mail delivers it. Nobody signs in; the session exists so the
+# server can run the workflow as the mailer (`run_as`).
+home: outbox
+
+profiles:
+  # local: the desktop may start workflows with the project. send_mail is
+  # `start: manual`, so it still waits for a click.
+  local: { local: true }
+
+session:
+  table: session
+  identity: app_user
+  signed_out: []
+  fields:
+    uid: {}

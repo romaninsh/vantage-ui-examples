@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# send_mail's claims: what went out, what failed, and when.
+title: Deliveries
+body:
+  - kind: binder
+    name: deliveries
+    observe: mail_done
+    params:
+      default_sort: { column: claimed_at, direction: desc }
+      allow_add: false
+      columns:
+        key: { label: Notification }
+        claimed_at: { label: Claimed at }
+        outcome: { label: Outcome }
+        error: { label: Error }

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# send_mail's claims: one row per notification sent or being sent, with id
+# `send_mail:<notification_id>`. The text primary key is what keeps a
+# notification from going out twice, even with two mailers running.
+datasource: mail
+title: Delivery
+columns:
+  id: { type: string, flags: [id] }
+  workflow: { type: string }
+  key: { type: string, label: Notification, flags: [title] }
+  claimed_at: { type: string, label: Claimed at }
+  outcome: { type: string }
+  error: { type: string }
