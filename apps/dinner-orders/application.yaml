@@ -1,0 +1,16 @@
+# Corporate dinner orders, read by a model against tonight's menu. Nobody signs in.
+home: requests
+profiles:
+  local: { local: true }
+  prod: { env_file: .env.prod }
+# The queue pages are tables narrowed by a rule; the desktop keeps the rules on.
+desktop_full_access: false
+# Every visitor gets a session; `orders` holds the requests it placed.
+session:
+  table: session
+  identity: app_user
+  anonymous: true
+  idle: 86400
+  fields:
+    uid: {}
+    orders: { list: true }

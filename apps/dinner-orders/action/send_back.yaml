@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Back in the queue; the letter stays as history.
+kind: script
+table: queue_dead
+label: Send back
+icon: RotateCcw
+body: |
+  table("request_dead").action("redrive", #{ id: row.id });

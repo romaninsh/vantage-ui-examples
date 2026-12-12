@@ -1,0 +1,129 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The model reads the request, place_order checks and places it. The model gets
+# three goes at errors it can fix; what a person must decide ends in `reject`.
+kind: script
+table: request
+label: Classify
+icon: Sparkles
+when: 'row.state == "new"'
+body: |
+  // Under this the reading goes to a person.
+  let sure_enough = 0.75;
+  let max_rounds = 3;
+
+  let picked_at = now();
+  table("request").patch(row.id, #{ picked_at: picked_at, finished_at: (), timing: (), problem: () });
+  let steps = [];
+  let lap = timestamp();
+
+  // The menu goes first and in the same order every time: the provider caches a
+  // prefix only when it repeats.
+  let dishes = table("menu_item").list();
+  dishes.sort(|a, b| if a.id < b.id { -1 } else { 1 });
+  let menu = "";
+  for dish in dishes {
+    menu += `${dish.id} | ${dish.name} | ${dish.course} | allergens: ${dish.allergens}\n`;
+  }
+  let rules = "You read dinner orders for a caterer. One message orders for several people.\n"
+    + "Answer with one JSON object and nothing else:\n"
+    + "{ \"people\": [ { \"name\": string, \"allergies\": [string], \"lines\": [ { \"item\": menu code, \"quantity\": whole number, \"note\": string, \"confidence\": number from 0 to 1 } ] } ], \"assumptions\": [string] }\n"
+    + "Rules:\n"
+    + "- Use only codes from the menu. When a dish is named loosely, pick the closest dish, lower that line's confidence and say what you assumed in assumptions.\n"
+    + "- Write down exactly what each person asked for. Never add, remove or swap a dish to make the order tidier, safer or complete.\n"
+    + "- Two people with the same name are two entries.\n"
+    + "- allergies are lower-case allergen names as the menu writes them.\n"
+    + "- assumptions lists every guess you made, one sentence each; empty when you made none.\n"
+    + "Menu (code | name | course | allergens):\n" + menu;
+  steps.push(#{ step: "menu", ms: (lap.elapsed * 1000.0).to_int() });
+  let messages = [
+    #{ role: "system", content: rules },
+    #{ role: "user", content: row.body },
+  ];
+
+  let reading = ();
+  let checked = ();
+  let verdict = "";
+  let confidence = 1.0;
+  for round in 1..=max_rounds {
+    lap = timestamp();
+    let before = ai("classifier").usage().tokens_out;
+    let reply = ai("classifier").complete(#{ messages: messages, json: true });
+    steps.push(#{ step: "read", ms: (lap.elapsed * 1000.0).to_int(),
+      tokens_out: ai("classifier").usage().tokens_out - before });
+    reading = reply.json;
+    if reading.people == () { reading.people = []; }
+    if reading.assumptions == () { reading.assumptions = []; }
+
+    let allergic = false;
+    confidence = 1.0;
+    for person in reading.people {
+      if person.allergies != () && person.allergies.len() > 0 { allergic = true; }
+      if person.lines == () { continue; }
+      for line in person.lines {
+        if type_of(line.confidence) == "f64" && line.confidence < confidence {
+          confidence = line.confidence;
+        }
+      }
+    }
+    table("request").patch(row.id, #{ reading: to_json(reading), confidence: confidence });
+
+    // An order that mentions an allergy, or that the model had to guess at,
+    // goes to a person before anything is placed.
+    let review = allergic || confidence < sure_enough || reading.assumptions.len() > 0;
+    lap = timestamp();
+    checked = actions.place_order(#{
+      request_id: row.id, people: reading.people, check_only: review, confirmed: false,
+    });
+    steps.push(#{ step: if checked.placed { "place" } else { "check" }, ms: (lap.elapsed * 1000.0).to_int() });
+    if checked.placed { verdict = "placed"; break; }
+    if checked.fixable.len() == 0 {
+      verdict = if review { "review" } else { "rule" };
+      break;
+    }
+    if round == max_rounds { verdict = "invalid"; break; }
+    let errors = "";
+    for e in checked.fixable { errors += `- ${e.message}\n`; }
+    messages.push(#{ role: "assistant", content: reply.text });
+    messages.push(#{ role: "user",
+      content: "Your answer has these errors:\n" + errors + "Answer again with the whole corrected JSON object." });
+  }
+
+  if verdict != "placed" {
+    let problems = [];
+    for e in checked.fixable { problems.push(e.message); }
+    for e in checked["final"] { problems.push(e.message); }
+    for a in reading.assumptions { problems.push(`Assumed: ${a}`); }
+    if confidence < sure_enough { problems.push(`The model is only ${confidence} sure of one of the lines.`); }
+
+    // One sentence for whoever opens the dead letter; the findings if the model fails.
+    let message = "";
+    lap = timestamp();
+    let before = ai("classifier").usage().tokens_out;
+    try {
+      let told = ai("classifier").complete(#{ messages: [
+        #{ role: "system", content: "You help a caterer's order desk. In one plain sentence of at most 25 words, tell the person at the desk what is wrong with this dinner order and what to ask the customer. Name the people and dishes. No lists." },
+        #{ role: "user", content: "The customer wrote:\n" + row.body + "\n\nFindings:\n- " + problems.reduce(|sum, p| if sum == "" { p } else { sum + "\n- " + p }, "") },
+      ] });
+      message = told.text;
+    } catch (e) {
+      message = problems.reduce(|sum, p| if sum == "" { p } else { sum + " " + p }, "");
+    }
+    steps.push(#{ step: "explain", ms: (lap.elapsed * 1000.0).to_int(),
+      tokens_out: ai("classifier").usage().tokens_out - before });
+    let timing = #{ picked_at: picked_at.to_string(), finished_at: now().to_string(), steps: steps };
+    table("request").patch(row.id, #{
+      finished_at: timing.finished_at, timing: to_json(timing),
+      problem: to_json(#{ reason: verdict, message: message, problems: problems }),
+    });
+    reject(verdict, #{
+      timing: timing,
+      message: message,
+      problems: problems,
+      fixable: checked.fixable,
+      "final": checked["final"],
+      reading: reading,
+    });
+  }
+  let timing = #{ picked_at: picked_at.to_string(), finished_at: now().to_string(), steps: steps };
+  table("request").patch(row.id, #{ finished_at: timing.finished_at, timing: to_json(timing) });
+  #{ placed: true, order_id: checked.order_id, confidence: confidence, usage: ai("classifier").usage() }

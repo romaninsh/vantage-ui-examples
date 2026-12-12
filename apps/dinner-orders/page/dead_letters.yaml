@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Every dead letter, the ones already sent back included.
+title: Dead letters
+body:
+  - kind: binder
+    name: dead_letters
+    observe: request_dead
+    params:
+      default_sort: { column: failed_at, direction: desc }
+      allow_add: false
+      filter: [reason]
+      columns:
+        failed_at: { label: Given up at }
+        reason: { label: Reason }
+        source_id: { label: Request }
+        details: { label: Details }
+        redriven_at: { label: Sent back at }
+        payload: { label: Request as it came }

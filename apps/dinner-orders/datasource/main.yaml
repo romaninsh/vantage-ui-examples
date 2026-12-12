@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: sqlite
+description: The menu and the incoming requests (data/dinner.db, made by ingress.sh)
+url: sqlite:data/dinner.db

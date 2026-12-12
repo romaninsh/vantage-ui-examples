@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Deal with what stopped the request (hustle the cook on the Menu page, ask the
+# customer), then Send back. Dismiss closes it for good.
+title: Needs a person
+body:
+  - kind: binder
+    name: needs_person
+    observe: queue_dead
+    params:
+      default_sort: { column: failed_at, direction: desc }
+      allow_add: false
+      columns:
+        failed_at: { label: Given up at }
+        reason: { label: Reason }
+        source_id: { label: Request }
+        details: { label: Details }
+        attempts: { label: Attempts }
+        cost: { label: Cost ($) }
+      row_actions:
+        - send_back
+        - dismiss_letter

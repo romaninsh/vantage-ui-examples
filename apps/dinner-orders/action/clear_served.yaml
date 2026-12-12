@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# End of service: every placed order leaves the board.
+kind: script
+label: Clear placed orders
+icon: ListChecks
+body: |
+  let cleared = 0;
+  for request in table("queue_placed").list() {
+    table("request").patch(request.id, #{ archived_at: now() });
+    cleared += 1;
+  }
+  #{ cleared: cleared }

@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The order, its lines, the stock taken and the request marked placed: all or none.
+# `fixable` errors go back to the model; `final` ones need a person.
+kind: script
+label: Place order
+atomic: true
+params:
+  request_id: { type: string }
+  # [ #{ name, allergies: [..], lines: [ #{ item, quantity, note } ] } ]
+  people: { type: array }
+  check_only: { type: bool }
+  # Staff confirmed it: only the menu and the stock can stop it.
+  confirmed: { type: bool }
+body: |
+  let menu = #{};
+  for dish in table("menu_item").list() { menu[dish.id] = dish; }
+
+  let fixable = [];
+  let blocking = [];
+  let wanted = #{};
+  let seen = #{};
+  for person in args.people {
+    let name = if person.name == () { "" } else { `${person.name}` };
+    name.trim();
+    if name == "" {
+      fixable.push(#{ rule: "line_without_person", message: "Every entry of people needs a name." });
+      continue;
+    }
+    if name.to_lower() in seen {
+      blocking.push(#{ person: name, rule: "same_name",
+        message: `Two people are called ${name}; the kitchen can't tell their plates apart.` });
+    }
+    seen[name.to_lower()] = true;
+    let lines = if person.lines == () { [] } else { person.lines };
+    let allergies = if person.allergies == () { [] } else { person.allergies };
+    let courses = #{ starter: 0, main: 0 };
+    for line in lines {
+      let code = `${line.item}`;
+      let quantity = if line.quantity == () { 1 } else { line.quantity };
+      if !(code in menu) {
+        fixable.push(#{ person: name, rule: "unknown_item",
+          message: `${name}: "${code}" is not a code on the menu.` });
+        continue;
+      }
+      if type_of(quantity) != "i64" || quantity < 1 {
+        fixable.push(#{ person: name, rule: "bad_quantity",
+          message: `${name}: the quantity of ${code} must be a whole number above 0.` });
+        continue;
+      }
+      let dish = menu[code];
+      courses[dish.course] += quantity;
+      wanted[code] = if code in wanted { wanted[code] + quantity } else { quantity };
+      let contains = dish.allergens.split(",");
+      for allergy in allergies {
+        let allergen = `${allergy}`.to_lower();
+        allergen.trim();
+        if contains.contains(allergen) {
+          blocking.push(#{ person: name, rule: "allergen",
+            message: `${name} is allergic to ${allergy}, and ${dish.name} contains it.` });
+        }
+      }
+    }
+    if courses.starter == 0 {
+      blocking.push(#{ person: name, rule: "no_starter", message: `${name} has no starter.` });
+    }
+    if courses.main == 0 {
+      blocking.push(#{ person: name, rule: "no_main", message: `${name} has no main.` });
+    }
+  }
+  if args.people.len() == 0 {
+    fixable.push(#{ rule: "nobody", message: "The order names nobody." });
+  }
+  for code in wanted.keys() {
+    let dish = menu[code];
+    if wanted[code] > dish.stock {
+      blocking.push(#{ rule: "out_of_stock",
+        message: `${wanted[code]} x ${dish.name} ordered; the kitchen has ${dish.stock} left.` });
+    }
+  }
+
+  if args.confirmed { blocking = blocking.filter(|e| e.rule == "out_of_stock"); }
+  let ok = fixable.len() == 0 && blocking.len() == 0;
+  let order_id = ();
+  if ok && !args.check_only {
+    order_id = uuid_v7();
+    table("dinner_order").insert(#{
+      id: order_id,
+      request_id: args.request_id,
+      placed_at: now(),
+      people: args.people.len(),
+    });
+    for person in args.people {
+      for line in person.lines {
+        table("order_line").insert(#{
+          id: uuid_v7(),
+          order_id: order_id,
+          person: person.name,
+          item: line.item,
+          quantity: if line.quantity == () { 1 } else { line.quantity },
+          note: if line.note == () { "" } else { `${line.note}` },
+        });
+      }
+    }
+    for code in wanted.keys() {
+      table("menu_item").patch(code, #{ stock: menu[code].stock - wanted[code] });
+    }
+    table("request").patch(args.request_id, #{ state: "placed", order_id: order_id });
+  }
+  #{ placed: order_id != (), order_id: order_id, fixable: fixable, "final": blocking }

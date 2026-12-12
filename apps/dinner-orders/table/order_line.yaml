@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One dish for one person.
+datasource: main
+title: Order line
+columns:
+  id: { type: string, flags: [id] }
+  order_id: { type: string, references: dinner_order, label: Order }
+  person: { type: string, flags: [title] }
+  item: { type: string, references: menu_item, label: Dish }
+  quantity: { type: int }
+  note: { type: string }

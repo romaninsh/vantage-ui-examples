@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Dead letters nobody has sent back or dismissed.
+datasource: main
+title: Needs a person
+table: request_dead
+columns:
+  id: { type: string, flags: [id] }
+  workflow: { type: string }
+  source_id: { type: string, references: request, label: Request }
+  # The request as it came in, as JSON text.
+  payload: { type: string }
+  # review, rule, invalid or attempts.
+  reason: { type: string, flags: [title] }
+  # What the classifier found, as JSON text.
+  details: { type: string }
+  attempts: { type: int }
+  failed_at: { type: timestamp, time_precision: seconds, label: Given up at }
+  redriven_at: { type: timestamp, time_precision: seconds, label: Sent back at }
+  dismissed_at: { type: timestamp, time_precision: seconds, label: Dismissed at }
+  tokens_in: { type: int, label: Tokens in }
+  tokens_out: { type: int, label: Tokens out }
+  cost: { type: float, label: Cost ($) }
+invariants:
+  id:
+    script: |
+      table.where("redriven_at", "is", null()).where("dismissed_at", "is", null());
+deny: { actions: [insert, update, delete] }

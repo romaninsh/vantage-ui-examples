@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A fresh batch of one dish.
+kind: script
+table: menu_item
+label: Hustle the cook
+icon: Package
+body: |
+  table("menu_item").patch(row.id, #{ stock: row.stock + 10 });

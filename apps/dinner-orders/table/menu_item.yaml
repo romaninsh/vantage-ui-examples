@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Tonight's menu. The whole table goes to the model with every request.
+datasource: main
+title: Dish
+columns:
+  id: { type: string, flags: [id], label: Code }
+  name: { type: string, flags: [title, searchable] }
+  course: { type: string, enum: [starter, main] }
+  # Lower-case names separated by commas; empty for none.
+  allergens: { type: string }
+  # Portions the kitchen has left tonight.
+  stock: { type: int }

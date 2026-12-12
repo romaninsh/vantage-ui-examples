@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Close a request nobody will send back: the customer cancelled, or re-ordered.
+kind: script
+table: queue_dead
+label: Dismiss
+icon: Archive
+body: |
+  table("request_dead").patch(row.id, #{ dismissed_at: now() });
+  table("request").patch(row.source_id, #{ archived_at: now() });

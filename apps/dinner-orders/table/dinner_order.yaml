@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A placed order. place_order writes it with its lines, or nothing.
+datasource: main
+title: Order
+columns:
+  id: { type: string, flags: [id] }
+  request_id: { type: string, references: request, label: Request }
+  placed_at: { type: timestamp, time_precision: seconds, label: Placed }
+  people: { type: int }
+references:
+  lines: { table: order_line, kind: has_many, foreign_key: order_id }

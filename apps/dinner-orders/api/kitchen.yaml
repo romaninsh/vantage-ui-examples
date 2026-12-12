@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# The web frontend's API (web/kitchen). Clients read; every write is an action.
+# Serving it runs the classifier workflow.
+title: Kitchen
+description: Dinner requests, what the classifier made of them, and tonight's menu.
+
+entities:
+  - name: inbox
+    observe: my_request
+    read_only: true
+    params:
+      columns: [sender, body, received_at, state, picked_at, reading, confidence, order_id,
+                attempts, dead_at, archived_at, timing, problem]
+      default_sort: -received_at
+    api: { refresh: 2 }
+
+  - name: waiting
+    observe: queue_new
+    read_only: true
+    params:
+      columns: [sender, body, received_at, origin, chaos, picked_at, reading, confidence,
+                attempts, error, timing, tokens_in, tokens_out, cost]
+      default_sort: received_at
+    api: { refresh: 2 }
+
+  - name: placed
+    observe: queue_placed
+    read_only: true
+    params:
+      columns: [sender, body, received_at, origin, chaos, confidence, order_id,
+                timing, tokens_in, tokens_out, cost]
+      default_sort: -received_at
+      row_actions: [serve_order]
+    api: { refresh: 2 }
+
+  - name: letters
+    observe: queue_dead
+    read_only: true
+    params:
+      columns: [source_id, payload, reason, details, attempts, failed_at, tokens_in, tokens_out, cost]
+      filter: [source_id]
+      default_sort: -failed_at
+      row_actions: [confirm_order, send_back, dismiss_letter]
+    api: { refresh: 2 }
+
+  - name: service
+    observe: kitchen
+    read_only: true
+    params:
+      columns: [open]
+    api: { refresh: 2 }
+
+  - name: lines
+    observe: order_line
+    read_only: true
+    params:
+      columns: [order_id, person, item, quantity, note]
+      filter: [order_id]
+    api: { refresh: 2 }
+
+  - name: menu
+    observe: menu_item
+    read_only: true
+    params:
+      columns: [name, course, allergens, stock]
+      default_sort: name
+      row_actions: [restock]
+    api: { load: instant, refresh: 2 }
+
+actions: [submit_request, draft_order, clear_served, restock_all, set_open]
+
+workflows: [classify_orders]
+
+auth:
+  local: session
+  prod: session

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Writes a made-up order message. Stores nothing.
+kind: script
+label: Write an order
+icon: Sparkles
+params:
+  # People in the party.
+  size: { type: int }
+  # 1: a tidy list. 5: nicknames, corrections, people changing their mind.
+  chaos: { type: int }
+  # Added to the prompt: "two vegans", "someone orders for a colleague". May be empty.
+  instructions: { type: string }
+body: |
+  if args.size < 1 || args.size > 50 { fail("size is 1 to 50"); }
+  if args.chaos < 1 || args.chaos > 5 { fail("chaos is 1 to 5"); }
+
+  let dishes = table("menu_item").list();
+  dishes.sort(|a, b| if a.id < b.id { -1 } else { 1 });
+  let menu = "";
+  for dish in dishes { menu += `${dish.name} (${dish.course})\n`; }
+  let styles = [
+    "A tidy list: one line per person, with the dishes named as on the menu.",
+    "Mostly tidy, in sentences, with one or two dishes named loosely.",
+    "Chatty. Some dishes are named loosely, one person is mentioned by a nickname, and one allergy is mentioned in passing.",
+    "Messy. People are interleaved, somebody changes their mind, somebody orders for a colleague, and one person skips a course.",
+    "Chaos. Corrections halfway through, two people with the same first name, nicknames, a dish that is not on the menu, an allergy that clashes with a choice, and typos.",
+  ];
+  let extra = if args.instructions == "" { "" } else { "\nAlso: " + args.instructions };
+  let reply = ai("writer").complete(#{ messages: [
+    #{ role: "system", content: "You write the message a company sends a caterer to order dinner for its people tonight. Each person normally wants one starter and one main from the menu. Write only the message, as plain text, the way a busy office manager would type it. No JSON, no headings, no markdown, no asterisks.\nMenu:\n" + menu },
+    #{ role: "user", content: `A party of ${args.size}. Give every person a first name. Style: ${styles[args.chaos - 1]}${extra}` },
+  ] });
+  #{ text: reply.text }

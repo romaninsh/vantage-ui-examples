@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Orders
+body:
+  - kind: binder
+    name: order_lines
+    observe: order_line
+    params:
+      default_sort: { column: order_id, direction: desc }
+      allow_add: false
+      filter: [order_id]
+      columns:
+        order_id: { label: Order }
+        person: { label: Person }
+        item: { label: Dish }
+        quantity: { label: Quantity }
+        note: { label: Note }

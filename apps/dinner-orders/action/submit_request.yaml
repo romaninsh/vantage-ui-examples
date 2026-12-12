@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The customer's Place order button. classify_orders picks the request up.
+kind: script
+label: Place order
+icon: Send
+params:
+  body: { type: string }
+  sender: { type: string }
+  # typed or generated; chaos is 0 for typed.
+  origin: { type: string }
+  chaos: { type: int }
+body: |
+  // SQLite hands a bool back as 0 or 1.
+  let open = table("kitchen").get("tonight").open;
+  if open == false || open == 0 { fail("The kitchen is closed."); }
+  let text = args.body;
+  text.trim();
+  if text == "" { fail("Write the order first."); }
+  let sender = args.sender;
+  sender.trim();
+  if sender == "" { fail("Say who the order is from."); }
+  if text.len() > 20000 { fail("Too long: 20,000 characters at most."); }
+  let generated = args.origin == "generated";
+  let id = uuid_v7();
+  table("request").insert(#{
+    id: id,
+    channel: "web",
+    sender: sender,
+    body: text,
+    received_at: now(),
+    origin: if generated { "generated" } else { "typed" },
+    chaos: if generated { args.chaos } else { () },
+    state: "new",
+  });
+  session.add("orders", id);
+  #{ id: id }

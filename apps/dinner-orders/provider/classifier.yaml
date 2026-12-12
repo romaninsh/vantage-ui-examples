@@ -1,0 +1,11 @@
+# The model that reads a request. OpenRouter speaks the OpenAI chat protocol;
+# the key is SECRET_AI_KEY in the profile's env file (.env.local, git-ignored).
+kind: ai
+protocol: openai
+url: https://openrouter.ai/api/v1
+api_key: ${secret.ai_key}
+model: google/gemini-2.5-flash-lite
+max_tokens: 4000
+timeout: 60s
+# classify_order asks at most three times and explains once.
+max_calls: 4
