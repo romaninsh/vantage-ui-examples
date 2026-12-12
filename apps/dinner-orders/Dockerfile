@@ -3,7 +3,7 @@
 # seeded SQLite file inside the image: every restart starts from the seed.
 #   (cd web/kitchen && npm ci && npm run build)
 #   docker build --platform linux/amd64 -t dinner-orders .
-ARG SERVER=romaninsh/vantage-server:2.0
+ARG SERVER=romaninsh/vantage-server:1.20
 
 FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS seed
 RUN apt-get update && apt-get install -y --no-install-recommends sqlite3 && rm -rf /var/lib/apt/lists/*
