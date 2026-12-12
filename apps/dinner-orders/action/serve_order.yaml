@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The kitchen served a placed order: it leaves the board.
+kind: script
+table: queue_placed
+label: Served
+icon: Check
+body: |
+  table("request").patch(row.id, #{ archived_at: now() });

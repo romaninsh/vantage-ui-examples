@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Closing clears every order and leaves the kitchen low on stock.
+kind: script
+label: Open or close the kitchen
+icon: Utensils
+params:
+  open: { type: bool }
+body: |
+  table("kitchen").patch("tonight", #{ open: args.open });
+  if !args.open {
+    for name in ["order_line", "dinner_order", "request_dead", "request"] {
+      for row in table(name).list() { table(name).delete(row.id); }
+    }
+    for dish in table("menu_item").list() {
+      table("menu_item").patch(dish.id, #{ stock: random_int(1, 5) });
+    }
+  }
+  #{ open: args.open }

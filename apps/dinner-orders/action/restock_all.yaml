@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Top every dish up to ten portions.
+kind: script
+label: Hustle the cook
+icon: Package
+body: |
+  let topped = 0;
+  for dish in table("menu_item").list() {
+    if dish.stock < 10 {
+      table("menu_item").patch(dish.id, #{ stock: 10 });
+      topped += 1;
+    }
+  }
+  #{ topped: topped }

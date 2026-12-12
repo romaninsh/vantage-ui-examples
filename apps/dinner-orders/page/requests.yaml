@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Requests
+body:
+  - kind: binder
+    name: requests
+    observe: request
+    params:
+      default_sort: { column: received_at, direction: desc }
+      filter: [state, origin]
+      columns:
+        received_at: { label: Received }
+        sender: { label: From }
+        body: { label: Message }
+        origin: { label: Origin }
+        chaos: { label: Chaos }
+        state: { label: State }
+        confidence: { label: Confidence }
+        attempts: { label: Attempts }
+        dead_at: { label: Given up at }
+        archived_at: { label: Closed at }
+        tokens_in: { label: Tokens in }
+        tokens_out: { label: Tokens out }
+        cost: { label: Cost ($) }
+      row_actions:
+        - classify_order
+      toolbar:
+        - generate_orders

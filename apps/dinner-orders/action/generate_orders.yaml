@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Queue made-up requests: one draft_order call per party.
+kind: script
+label: Generate orders
+icon: Sparkles
+params:
+  parties: { type: int }
+  # 1: a tidy list. 5: nicknames, corrections, people changing their mind.
+  chaos: { type: int }
+  # Added to the prompt. May be empty.
+  instructions: { type: string }
+body: |
+  if args.parties < 1 || args.parties > 20 { fail("parties is 1 to 20"); }
+  if args.chaos < 1 || args.chaos > 5 { fail("chaos is 1 to 5"); }
+
+  let made = [];
+  for n in 0..args.parties {
+    let draft = actions.draft_order(#{
+      size: random_int(3, 12), chaos: args.chaos, instructions: args.instructions,
+    });
+    let id = uuid_v7();
+    table("request").insert(#{
+      id: id,
+      channel: "web",
+      sender: "Generator",
+      body: draft.text,
+      received_at: now(),
+      origin: "generated",
+      chaos: args.chaos,
+      state: "new",
+    });
+    made.push(id);
+  }
+  #{ made: made.len(), requests: made, usage: ai("writer").usage() }

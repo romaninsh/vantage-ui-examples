@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Staff place the order as they corrected it.
+kind: script
+table: queue_dead
+label: Confirm
+icon: Check
+params:
+  # [ #{ name, allergies: [..], lines: [ #{ item, quantity, note } ] } ]
+  people: { type: array }
+body: |
+  let request_id = row.source_id;
+  let checked = actions.place_order(#{
+    request_id: request_id, people: args.people, check_only: false, confirmed: true,
+  });
+  if !checked.placed {
+    let why = "";
+    for e in checked.fixable { why += e.message + " "; }
+    for e in checked["final"] { why += e.message + " "; }
+    fail(why);
+  }
+  table("request").patch(request_id, #{
+    dead_at: (), problem: (), confidence: 1.0,
+    reading: to_json(#{ people: args.people, assumptions: [] }),
+  });
+  table("request_dead").patch(row.id, #{ dismissed_at: now() });
+  #{ order_id: checked.order_id }

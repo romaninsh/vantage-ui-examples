@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The requests this visitor placed.
+datasource: main
+title: My orders
+table: request
+columns:
+  id: { type: string, flags: [id] }
+  sender: { type: string }
+  body: { type: string, flags: [title] }
+  received_at: { type: timestamp, time_precision: seconds }
+  state: { type: string, enum: [new, placed] }
+  picked_at: { type: timestamp, time_precision: seconds }
+  reading: { type: string }
+  confidence: { type: float }
+  order_id: { type: string, references: dinner_order }
+  attempts: { type: int }
+  dead_at: { type: timestamp, time_precision: seconds }
+  archived_at: { type: timestamp, time_precision: seconds }
+  timing: { type: string }
+  problem: { type: string }
+invariants:
+  id:
+    script: |
+      table.where("id", "in", session.orders);
+deny: { actions: [insert, update, delete] }

@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+items:
+  - { page: requests, label: Requests, icon: Inbox }
+  - { page: waiting, label: Waiting, icon: Clock }
+  - { page: retrying, label: Retrying, icon: RotateCw }
+  - { page: placed, label: Placed, icon: Check }
+  - { page: needs_person, label: Needs a person, icon: User }
+  - { page: dead_letters, label: Dead letters, icon: Archive }
+  - { page: orders, label: Orders, icon: Receipt }
+  - { page: menu, label: Menu, icon: Utensils }
+  - { page: kitchen, label: Kitchen, icon: Store }

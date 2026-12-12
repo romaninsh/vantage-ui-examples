@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./workflow-schema-1.json
+# Each waiting request, oldest first: placed, or rejected into request_dead.
+source: request
+where: 'table.where("state", "new")'
+action: classify_order
+run_as: { login: desk@dinner.example }
+start: manual
+order_by: received_at
+concurrency: 4
+# SQLite has no change feed.
+poll: 1s
+columns: { attempts: attempts, last_error: error, tokens_in: tokens_in, tokens_out: tokens_out, cost: cost }
+max_attempts: 3
+dead_letter:
+  table: request_dead
+  mark: dead_at
+  fields: { workflow: workflow, source_id: source_id, payload: payload, reason: reason,
+            details: details, attempts: attempts, failed_at: failed_at, redriven_at: redriven_at,
+            tokens_in: tokens_in, tokens_out: tokens_out, cost: cost }

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Kitchen
+body:
+  - kind: binder
+    name: kitchen
+    observe: kitchen
+    params:
+      toolbar:
+        - set_open

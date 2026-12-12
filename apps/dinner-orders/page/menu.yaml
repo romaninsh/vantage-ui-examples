@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Menu
+body:
+  - kind: binder
+    name: menu
+    observe: menu_item
+    params:
+      default_sort: { column: stock, direction: asc }
+      filter: [course]
+      row_actions:
+        - restock
+      toolbar:
+        - restock_all

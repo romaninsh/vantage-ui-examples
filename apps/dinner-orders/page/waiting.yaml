@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Waiting
+body:
+  - kind: binder
+    name: waiting
+    observe: queue_new
+    params:
+      default_sort: { column: received_at, direction: asc }
+      allow_add: false
+      columns:
+        received_at: { label: Received }
+        sender: { label: From }
+        body: { label: Message }
+        attempts: { label: Attempts }
+        error: { label: Last error }
