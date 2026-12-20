@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: main
+title: Expense
+columns:
+  id: { type: int, flags: [id] }
+  note: { type: string, flags: [title] }
+  owner_id: { type: int, flags: [mandatory] }
+  amount: { type: int }
+  status: { type: string, enum: [draft, submitted], default: draft }

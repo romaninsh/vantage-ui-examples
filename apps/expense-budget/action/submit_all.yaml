@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Submits each of the caller's drafts through submit_expense.
+kind: script
+label: Submit all
+body: |
+  let results = [];
+  for id in table("expense").where("status", "draft").ids() {
+    results.push(actions.submit_expense(table("expense").record(id)));
+  }
+  #{ results: results }

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: fuel_pg
+title: Fuel entry (Postgres)
+table: fuel_entry
+columns:
+  id: { type: int, flags: [id] }
+  vehicle: { type: string, flags: [title, mandatory, searchable] }
+  filled_on: { type: date, flags: [mandatory] }
+  litres: { type: int, flags: [mandatory] }
+  cost: { type: decimal, flags: [mandatory] }
+  total_litres: { type: int, expr: 'table.sum("litres")' }
+  total_cost: { type: decimal, expr: 'table.sum("cost")' }

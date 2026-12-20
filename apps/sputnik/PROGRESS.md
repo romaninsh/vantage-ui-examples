@@ -1,0 +1,13 @@
+# Progress
+- [x] 1 Outline: спутники в SurrealDB, страница и меню
+- [x] 2 Sample data: спутники Бюро со счётчиками писков
+- [x] 3 Working pages: табло писков
+- [x] 4 Quality: цифры, даты, подписи и значки
+- [ ] ~~5 Rules and actions~~
+- [ ] ~~6 People and access~~
+- [x] 7 Performance: табло и веб-страница в пределах бюджета
+- [x] 8 Handover: что можно смотреть и нажимать
+- [x] 9 Web frontend: публичная страница для всего мира
+- [ ] ~~10 Production readiness~~
+- [ ] ~~11 Deployment~~
+- [ ] ~~12 Delivery pipeline~~

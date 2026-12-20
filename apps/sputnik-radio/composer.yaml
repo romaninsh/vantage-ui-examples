@@ -1,0 +1,11 @@
+services:
+  surreal-cli:
+    image: surrealdb/surrealdb:v4.0.2
+    profiles: [tools]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      SURREAL_USER: ${SECRET_SURREAL_USER:-}
+      SURREAL_PASS: ${SECRET_SURREAL_PASS:-}
+      SURREAL_NAMESPACE: main
+      SURREAL_DATABASE: main
+    command: [sql, --endpoint, "${SECRET_SURREAL_URL:-}", --auth-level, "${SECRET_SURREAL_AUTH_LEVEL:-root}", --hide-welcome, --json]

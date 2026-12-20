@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./policy-schema-1.json
+description: Every action on table expense is denied.
+rules:
+  - name: no-expense-actions
+    match:
+      any:
+        - kinds: [action]
+          tables: [expense]
+    deny:
+      actions: [invoke]

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Fuel (Postgres)
+body:
+  - kind: row
+    children:
+      - kind: label
+        observe: fuel_pg
+        params: { text: "…", style: heading, icon: Fuel, column: total_litres }
+      - kind: label
+        params: { text: "litres ·", style: muted }
+      - kind: label
+        observe: fuel_pg
+        params: { text: "…", style: heading, column: total_cost }
+      - kind: label
+        params: { text: "cost", style: muted }
+  - kind: grid
+    name: entries
+    observe: fuel_pg
+    params:
+      search: true
+      columns: [vehicle, filled_on, litres, cost, total_litres, total_cost]
+      default_sort: { column: filled_on, direction: asc }
+      quick_filters:
+        chips:
+          - { label: van-1, dot: blue, script: 'table.where("vehicle", "van-1")' }
+          - { label: van-2, dot: green, script: 'table.where("vehicle", "van-2")' }
+          - { label: Over 50 litres, dot: red, script: 'table.where("litres", ">", 50)' }

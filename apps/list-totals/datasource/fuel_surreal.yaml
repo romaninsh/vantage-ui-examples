@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: surreal-db
+description: Fuel entries in the local SurrealDB test container (5,000 rows).
+url: ws://127.0.0.1:18000
+namespace: totals
+database: totals
+username: ${secret.surreal_user}
+password: ${secret.surreal_pass}

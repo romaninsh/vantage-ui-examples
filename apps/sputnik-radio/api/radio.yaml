@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./api-schema-1.json
+title: Радио Спутник
+entities:
+  - name: satellites
+    observe: satellite
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, launched, beeps]
+      filter: []
+      default_sort: launched
+    api: { load: instant }
+
+auth:
+  local: none

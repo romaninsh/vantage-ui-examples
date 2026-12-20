@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+kind: script
+params:
+  login: { type: string }
+  password: { type: string }
+body: |
+  let id = session.check_password(#{ login: args.login }, args.password, "password_hash");
+  if id == () { fail("Wrong login or password"); }
+  let p = session.identity(id);
+  #{ token: session.create(id, #{ uid: parse_int(id), name: p.name }) }

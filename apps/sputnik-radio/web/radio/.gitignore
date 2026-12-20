@@ -1,0 +1,5 @@
+dist
+node_modules
+schema.json
+settings.local.json
+.schema.json.*.tmp

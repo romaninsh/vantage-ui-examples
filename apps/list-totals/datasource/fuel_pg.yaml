@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: postgres
+description: Fuel entries in the local Postgres test container (5,000 rows).
+url: "postgres://postgres:${secret.pg_pass}@127.0.0.1:15440/totals?sslmode=disable"

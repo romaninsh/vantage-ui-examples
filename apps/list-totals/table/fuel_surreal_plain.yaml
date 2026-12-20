@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: fuel_surreal
+title: Fuel entry (SurrealDB, no totals)
+table: fuel_entry
+columns:
+  id: { type: string, flags: [id] }
+  vehicle: { type: string, flags: [title, mandatory, searchable] }
+  filled_on: { type: date, flags: [mandatory] }
+  litres: { type: int, flags: [mandatory] }
+  cost: { type: float, flags: [mandatory] }

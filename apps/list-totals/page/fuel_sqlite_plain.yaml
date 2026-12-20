@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Fuel (SQLite, no totals)
+body:
+  - kind: grid
+    name: entries
+    observe: fuel_sqlite_plain
+    params:
+      columns: [vehicle, filled_on, litres, cost]
+      default_sort: { column: filled_on, direction: asc }
+      quick_filters:
+        chips:
+          - { label: Van 1, dot: blue, script: 'table.where("vehicle", "van-1")' }
+          - { label: Search van-3, dot: yellow, script: 'table.search("van-3")', default: true }
+          - { label: van-2, dot: green, script: 'table.where("vehicle", "van-2")' }
+          - { label: Over 50 litres, dot: red, script: 'table.where("litres", ">", 50)' }

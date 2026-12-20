@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: sqlite
+description: Fuel entries in the project's SQLite file.
+url: sqlite:totals.sqlite

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# The public board: anyone may watch the beeps, nobody may change them.
+title: Табло писков
+entities:
+  - name: satellites
+    observe: satellite
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, launched, beeps, beeps_display]
+      default_sort: -beeps
+
+auth:
+  local: none

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Табло писков
+body:
+  - kind: binder
+    name: satellites
+    observe: satellite
+    params:
+      columns: [name, launched, beeps]
+      default_sort: { column: launched, direction: asc }

@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./api-schema-1.json
+kind: rest
+path: /api/team
+title: Team expenses
+entities:
+  - name: expenses
+    observe: expense
+    params:
+      columns: [id, owner_id, amount, status, note]
+    actions: { submit: submit_expense }       # POST /api/team/expenses/{id}/submit
+actions: [sign_in, submit_expense, submit_all]
+routes:
+  submit_all: submit_all                      # POST /api/team/submit_all
+auth:
+  local:
+    session:
+      sign_in: [sign_in]

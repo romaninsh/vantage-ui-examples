@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./api-schema-1.json
+title: Fleet
+entities:
+  - name: fuel
+    observe: fuel_sqlite
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [vehicle, filled_on, litres, cost, total_litres, total_cost]
+      filter: [vehicle]
+      default_sort: filled_on
+    api:
+      scope: { vehicle: { in: $principal.vehicles } }
+  - name: fuel_plain
+    observe: fuel_sqlite_plain
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [vehicle, filled_on, litres, cost]
+      filter: [vehicle]
+      default_sort: filled_on
+    api:
+      scope: { vehicle: { in: $principal.vehicles } }
+
+auth:
+  local:
+    tokens:
+      office-token: { principal: office, vehicles: ["van-1", "van-2", "van-3", "van-4", "van-5"] }
+      driver1-token: { principal: driver1, vehicles: ["van-1"] }

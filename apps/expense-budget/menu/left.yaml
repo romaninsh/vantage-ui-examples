@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: Expenses
+items:
+  - { page: expenses, label: My expenses, icon: Receipt }

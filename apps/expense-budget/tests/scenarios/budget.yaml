@@ -1,0 +1,25 @@
+fixtures: budget
+vars:
+  ana_draft: { record: expense, id: 2 }
+
+scenarios:
+  direct:
+    session: { app: team, uid: 1, name: Ana }
+    steps:
+      - step: Ana submits her 200 draft while the team has 900 submitted
+        do: { record: $ana_draft, action: submit_expense }
+        fails: "over the team budget: 900 + 200 > 1000"
+
+  via-submit-all:
+    session: { app: team, uid: 1, name: Ana }
+    steps:
+      - step: Ana runs submit_all, which calls submit_expense on her draft
+        do: { action: submit_all }
+        fails: "over the team budget: 900 + 200 > 1000"
+
+  via-submit-all-desktop:
+    session: desktop
+    steps:
+      - step: The desktop (Ana) runs submit_all
+        do: { action: submit_all }
+        fails: "over the team budget: 900 + 200 > 1000"

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: List totals
+items:
+  - page: fuel_sqlite
+    label: Fuel (SQLite)
+    icon: Fuel
+  - page: fuel_sqlite_two
+    label: Fuel (SQLite, two lists)
+    icon: Fuel
+  - page: fuel_pg
+    label: Fuel (Postgres)
+    icon: Fuel
+  - page: fuel_surreal_list
+    label: Fuel (SurrealDB)
+    icon: Fuel
+  - page: fuel_surreal
+    label: Fuel (SurrealDB, two lists)
+    icon: Fuel
+  - page: fuel_surreal_plain
+    label: Fuel (SurrealDB, no totals)
+    icon: Fuel
+  - page: fuel_sqlite_plain
+    label: Fuel (SQLite, no totals)
+    icon: Fuel
