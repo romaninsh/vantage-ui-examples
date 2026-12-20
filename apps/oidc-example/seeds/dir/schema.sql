@@ -24,18 +24,22 @@ CREATE TABLE app (
 );
 
 CREATE TABLE role (
+  id        TEXT PRIMARY KEY,               -- '<person_id>:<app_id>'
   person_id TEXT NOT NULL REFERENCES person(id),
   app_id    TEXT NOT NULL REFERENCES app(id),
   role      TEXT NOT NULL,
-  PRIMARY KEY (person_id, app_id)           -- one role per person per app
+  UNIQUE (person_id, app_id),               -- one role per person per app
+  CHECK (id = person_id || ':' || app_id)
 );
 
 -- An app may call another app as itself (client credentials).
 CREATE TABLE client_grant (
+  id         TEXT PRIMARY KEY,              -- '<client_app>:<target_app>:<scope>'
   client_app TEXT NOT NULL REFERENCES app(id),
   target_app TEXT NOT NULL REFERENCES app(id),
   scope      TEXT NOT NULL,
-  PRIMARY KEY (client_app, target_app, scope)
+  UNIQUE (client_app, target_app, scope),
+  CHECK (id = client_app || ':' || target_app || ':' || scope)
 );
 
 -- An app may act toward another app on behalf of a person signed in to it (RFC 8693 token exchange).
@@ -63,10 +67,12 @@ CREATE TABLE federation_rule (
 
 -- Federated tokens are single-use at dir: their `jti` is kept until they expire.
 CREATE TABLE federation_jti (
+  id         TEXT PRIMARY KEY,              -- '<issuer> <jti>' (an issuer is a URL, so no spaces)
   issuer     TEXT NOT NULL,
   jti        TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
-  PRIMARY KEY (issuer, jti)
+  UNIQUE (issuer, jti),
+  CHECK (id = issuer || ' ' || jti)
 );
 
 -- Every token dir issues is opaque and lives here; introspection (RFC 7662) reads it, and

@@ -1,0 +1,16 @@
+# PUT /admin/federation-rules/{id} (public): `{"enabled": true|false}`. Disabling refuses new
+# exchanges under the rule and makes its live tokens inactive at once.
+kind: script
+body: |
+  let caller = actions.admin_auth(#{ write: true });
+  if caller.status != () { return respond(caller.status, #{ error: "forbidden" }); }
+  if type_of(args.enabled) != "bool" { return respond(400, #{ error: "enabled must be true or false" }); }
+  if !table("federation_rule").patch(args.id, #{ enabled: args.enabled }) {
+    return respond(404, #{ error: "no such rule" });
+  }
+  table("audit_event").insert(#{
+    at: now().unix, actor: caller.person,
+    action: if args.enabled { "federation_rule_enabled" } else { "federation_rule_disabled" },
+    detail: to_json(#{ rule: args.id }),
+  });
+  respond(204)

@@ -1,0 +1,16 @@
+# Who may use dir's admin API: a dir SSO session whose person is active and has `admin` in app
+# `dir`; a change also needs `Origin: <dir>` (CSRF). Answers #{ person } or #{ status } (401 or
+# 403) for the caller to send. Called by the admin_* actions with #{ write }; not routed.
+kind: script
+body: |
+  import "signin" as signin;
+  let now = now().unix;
+  let sso = signin::sso_of(#{ sso_session: table("sso_session") }, request.cookie("__Host-dir_sso"), now);
+  if sso == () { return #{ status: 401 }; }
+  let t = #{ person: table("person"), role: table("role") };
+  let role = table("role").where("person_id", sso.person_id).where("app_id", "dir").first();
+  if !signin::admitted(t, sso.person_id, "dir") || role == () || role.role != "admin" {
+    return #{ status: 403 };
+  }
+  if args.write == true && request.header("origin") != app.issuer { return #{ status: 403 }; }
+  #{ person: sso.person_id }

@@ -1,0 +1,28 @@
+# GET /logout (public): RP-initiated logout without id_token_hint, so no token passes through
+# the browser (README.md). With an SSO session it answers a confirmation the frontend posts
+# back (POST /logout); its csrf is bound to the session. Without one it goes straight back.
+kind: script
+body: |
+  import "signin" as signin;
+  if args.id_token_hint != () {
+    return respond(400, #{ error: "invalid_request", error_description: "no id_token_hint here" });
+  }
+  let client = if args.client_id == () { () } else { table("app").get(args.client_id) };
+  if client == () || client.post_logout_redirect_uri == () || client.post_logout_redirect_uri == ""
+      || args.post_logout_redirect_uri != client.post_logout_redirect_uri {
+    return respond(400, #{ error: "invalid_request" });
+  }
+  let now = now().unix;
+  let cookie = request.cookie("__Host-dir_sso");
+  let sso = signin::sso_of(#{ sso_session: table("sso_session") }, cookie, now);
+  if sso == () {
+    let back = if args.state == () { client.post_logout_redirect_uri }
+      else { signin::back(client.post_logout_redirect_uri, #{ state: args.state }) };
+    return respond(303, (), #{ location: back });
+  }
+  let logout = #{
+    csrf: hash_secret(`logout:${cookie}`), client_id: client.id,
+    post_logout_redirect_uri: client.post_logout_redirect_uri,
+  };
+  if args.state != () { logout.state = args.state; }
+  respond(200, #{ logout: logout }, #{ "cache-control": "no-store" })

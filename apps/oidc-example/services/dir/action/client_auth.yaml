@@ -1,0 +1,34 @@
+# The calling app, or () (README.md, "Client authentication"). Called by /token, /introspect
+# and /revoke with their args: client_id plus the pod's projected token as an RFC 7523 client
+# assertion, checked against the cluster issuer and with TokenReview, so a deleted pod's token
+# stops at once. A static client_secret is always refused. Not routed.
+kind: script
+body: |
+  const JWT_BEARER = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+  if args.client_secret != () || args.client_assertion_type != JWT_BEARER
+      || args.client_assertion == () || args.client_assertion == "" || args.client_id == () {
+    return ();
+  }
+  let claims = session.check_id_token(args.client_assertion, #{
+    issuer: app.kube_issuer,
+    audience: "dir",
+    discovery: `${app.kube_api}/.well-known/openid-configuration`,
+    ca_file: app.cluster_ca,
+  });
+  if claims == () { return (); }
+  let review = http.request(#{
+    method: "POST",
+    url: `${app.kube_api}/apis/authentication.k8s.io/v1/tokenreviews`,
+    bearer_file: app.kube_token_file,
+    ca_file: app.cluster_ca,
+    json: #{
+      apiVersion: "authentication.k8s.io/v1", kind: "TokenReview",
+      spec: #{ token: args.client_assertion, audiences: ["dir"] },
+    },
+  });
+  if review.status != 201 || review.json?.status?.authenticated != true { return (); }
+  let workload = claims["kubernetes.io"];
+  let client = table("app").where("namespace", workload.namespace)
+                           .where("service_account", workload.serviceaccount.name).first();
+  if client == () || client.id != args.client_id { return (); }
+  client

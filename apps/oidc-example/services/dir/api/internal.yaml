@@ -1,0 +1,14 @@
+# The internal port, for peak and sales: token, introspection, revocation, and discovery and
+# keys again. Plain http on loopback; the dir-tls sidecar serves it on INTERNAL_BIND with the
+# cluster CA's certificate.
+kind: rest
+path: /
+routes:
+  GET /.well-known/openid-configuration: discovery_internal
+  GET /jwks: jwks
+  POST /token: token
+  POST /introspect: introspect
+  POST /revoke: revoke
+actions: [discovery_internal, jwks, token, introspect, revoke]
+auth:
+  compose: none

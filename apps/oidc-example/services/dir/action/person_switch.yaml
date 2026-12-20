@@ -1,0 +1,24 @@
+# PUT /admin/people/{person} (public): `{"active": true|false}`. Switching a person off makes
+# their tokens inactive at once (introspection reads `active`), ends their SSO sessions and
+# refuses their sign-ins. Records person_switched_off / person_switched_on.
+kind: script
+body: |
+  let caller = actions.admin_auth(#{ write: true });
+  if caller.status != () { return respond(caller.status, #{ error: "forbidden" }); }
+  if type_of(args.active) != "bool" { return respond(400, #{ error: "active must be true or false" }); }
+  if !table("person").patch(args.person, #{ active: args.active }) {
+    return respond(404, #{ error: "no such person" });
+  }
+  let now = now().unix;
+  if !args.active {
+    let sessions = table("sso_session");
+    for s in sessions.where("person_id", args.person).list() {
+      if s.ended_at == () { sessions.patch(s.id, #{ ended_at: now }); }
+    }
+  }
+  table("audit_event").insert(#{
+    at: now, actor: caller.person,
+    action: if args.active { "person_switched_on" } else { "person_switched_off" },
+    detail: to_json(#{ person: args.person }),
+  });
+  respond(204)

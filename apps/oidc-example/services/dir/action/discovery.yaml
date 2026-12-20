@@ -1,0 +1,5 @@
+# Discovery on the public listener: keys through the ingress.
+kind: script
+body: |
+  import "oidc" as oidc;
+  oidc::metadata(app.issuer, app.internal, app.issuer)

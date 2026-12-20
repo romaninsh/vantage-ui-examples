@@ -13,24 +13,26 @@ INSERT INTO app (id, namespace, service_account, redirect_uri, post_logout_redir
   ('sales',    'sales', 'sales', 'https://sales.localtest.me/callback', 'https://sales.localtest.me/signed-out'),
   ('ingestor', NULL,    NULL,    NULL, NULL);   -- no pod: admitted only through federation_rule
 
-INSERT INTO role (person_id, app_id, role) VALUES
-  ('p-romans', 'dir',   'admin'),
-  ('p-romans', 'peak',  'admin'),
-  ('p-romans', 'sales', 'admin'),
-  ('p-denis',  'peak',  'viewer'),
-  ('p-denis',  'sales', 'salesperson'),
-  ('p-peter',  'peak',  'viewer'),
-  ('p-peter',  'sales', 'salesperson'),
-  ('p-anna',   'sales', 'salesperson'),
-  ('p-olga',   'sales', 'salesperson'),
-  ('p-ivan',   'sales', 'salesperson'),
-  ('p-mia',    'sales', 'salesperson');
+INSERT INTO role (id, person_id, app_id, role) VALUES
+  ('p-romans:dir',   'p-romans', 'dir',   'admin'),
+  ('p-romans:peak',  'p-romans', 'peak',  'admin'),
+  ('p-romans:sales', 'p-romans', 'sales', 'admin'),
+  ('p-denis:peak',   'p-denis',  'peak',  'viewer'),
+  ('p-denis:sales',  'p-denis',  'sales', 'salesperson'),
+  ('p-peter:peak',   'p-peter',  'peak',  'viewer'),
+  ('p-peter:sales',  'p-peter',  'sales', 'salesperson'),
+  ('p-anna:sales',   'p-anna',   'sales', 'salesperson'),
+  ('p-olga:sales',   'p-olga',   'sales', 'salesperson'),
+  ('p-ivan:sales',   'p-ivan',   'sales', 'salesperson'),
+  ('p-mia:sales',    'p-mia',    'sales', 'salesperson');
 
 -- sales may list peak's lead ids as itself (rule 5).
-INSERT INTO client_grant (client_app, target_app, scope) VALUES ('sales', 'peak', 'leads:read');
+INSERT INTO client_grant (id, client_app, target_app, scope) VALUES
+  ('sales:peak:leads:read', 'sales', 'peak', 'leads:read');
 
 -- The ingestor may add leads to peak, and nothing else (rule 9).
-INSERT INTO client_grant (client_app, target_app, scope) VALUES ('ingestor', 'peak', 'leads:add');
+INSERT INTO client_grant (id, client_app, target_app, scope) VALUES
+  ('ingestor:peak:leads:add', 'ingestor', 'peak', 'leads:add');
 
 -- One workflow becomes the ingestor: the ingest job of the ingest workflow file on main of
 -- acme/lead-feeds, in its `lead-ingest` environment, on a schedule or by hand, on GitHub's own

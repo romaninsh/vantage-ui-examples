@@ -1,0 +1,9 @@
+# An app may call another as itself (client credentials); the id is
+# '<client_app>:<target_app>:<scope>' (seeds/dir/schema.sql).
+datasource: main
+title: Client grant
+columns:
+  id: { type: string, flags: [id] }
+  client_app: { type: string }
+  target_app: { type: string }
+  scope: { type: string }

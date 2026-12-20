@@ -1,0 +1,12 @@
+# dir: the directory, OpenID Provider and authorization server (README.md, docs/DESIGN.md D1-D8).
+home: person
+variables:
+  issuer: { type: string, default: "${profile.issuer}" }           # ISSUER: https://dir.localtest.me
+  internal: { type: string, default: "https://dir.dir.svc.cluster.local:8443" }   # the internal listener
+  kube_issuer: { type: string, default: "${profile.kube_issuer}" } # KUBE_ISSUER: `iss` of workload tokens
+  kube_api: { type: string, default: "${profile.kube_api}" }       # KUBE_API: discovery, keys, TokenReview
+  cluster_ca: { type: string, default: "${profile.cluster_ca}" }   # CLUSTER_CA: a PEM file
+  kube_token_file: { type: string, default: "${profile.kube_token_file}" }   # KUBE_TOKEN_FILE: dir's own projected token
+  upstream_issuer: { type: string, default: "${profile.upstream_issuer}" }   # UPSTREAM_ISSUER: the external provider
+  upstream_backchannel: { type: string, default: "${profile.upstream_backchannel}" }   # UPSTREAM_BACKCHANNEL: its token and keys
+  upstream_client_id: { type: string, default: "${profile.upstream_client_id}" }   # UPSTREAM_CLIENT_ID; the secret is SECRET_UPSTREAM_CLIENT_SECRET

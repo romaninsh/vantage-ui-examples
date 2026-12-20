@@ -1,0 +1,12 @@
+# DELETE /admin/roles/{person}/{app} (public): takes effect on the next introspection.
+# Records role_removed.
+kind: script
+body: |
+  let caller = actions.admin_auth(#{ write: true });
+  if caller.status != () { return respond(caller.status, #{ error: "forbidden" }); }
+  table("role").delete(`${args.person}:${args.app}`);
+  table("audit_event").insert(#{
+    at: now().unix, actor: caller.person, action: "role_removed",
+    detail: to_json(#{ person: args.person, app: args.app }),
+  });
+  respond(204)

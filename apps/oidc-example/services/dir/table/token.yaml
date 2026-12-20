@@ -1,0 +1,20 @@
+# Every token dir issues is opaque; only its sha256 is stored (seeds/dir/schema.sql).
+datasource: main
+title: Token
+columns:
+  hash: { type: string, flags: [id] }
+  kind: { type: string }
+  sub: { type: string }
+  client_id: { type: string }
+  aud: { type: string }
+  act: { type: string }
+  scope: { type: string }
+  parent: { type: string }
+  sso_session: { type: string }
+  code_challenge: { type: string }
+  redirect_uri: { type: string }
+  nonce: { type: string }
+  issued_at: { type: int }
+  expires_at: { type: int }
+  used_at: { type: int }
+  revoked_at: { type: int }

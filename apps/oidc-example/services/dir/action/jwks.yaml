@@ -1,0 +1,3 @@
+# The public half of dir's signing key (made at start, kept in memory, never stored).
+kind: script
+body: "id_token.jwks()"

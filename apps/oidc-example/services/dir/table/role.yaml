@@ -1,0 +1,8 @@
+# One role per person per app; the id is '<person_id>:<app_id>' (seeds/dir/schema.sql).
+datasource: main
+title: Role
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string }
+  app_id: { type: string }
+  role: { type: string }

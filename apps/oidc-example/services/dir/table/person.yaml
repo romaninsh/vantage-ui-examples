@@ -1,0 +1,9 @@
+datasource: main
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  idp_iss: { type: string, flags: [hidden] }
+  idp_sub: { type: string, flags: [hidden] }
+  active: { type: bool }

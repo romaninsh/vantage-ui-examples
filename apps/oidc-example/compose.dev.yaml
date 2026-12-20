@@ -1,0 +1,36 @@
+# Dev only, while the framework changes: dir runs natively on the host (scripts/dev-dir.sh), and
+# its container only forwards its two listeners there: the public one on dir.pub-dir:8080, and
+# the internal one on loopback :9000, where the dir-tls sidecar expects it. dir-egress gives the
+# host process dir's egress (kube-mock, the idp back channel, gha-mock) as an HTTP proxy on
+# 127.0.0.1:13128. Use with
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d ingress dir dir-tls dir-egress
+services:
+  dir:
+    build: !reset null
+    image: alpine/socat:1.8.0.0
+    entrypoint:
+      - sh
+      - -c
+      - |
+        socat TCP-LISTEN:9000,bind=127.0.0.1,fork,reuseaddr TCP:host.docker.internal:18443 &
+        exec socat TCP-LISTEN:8080,bind=$$(getent hosts dir.pub-dir | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18080
+    ports: ["127.0.0.1:13128:3128"]
+    networks:
+      devhost: {}
+
+  # dir's projected token, where the host process reads it (KUBE_TOKEN_FILE).
+  kube-mock:
+    volumes:
+      - ./.dev/sa-dir:/projected/dir/dir-0
+
+  dir-egress:
+    image: oidc-example-idp-mock          # any image with python; the mock's is already built
+    read_only: true
+    user: "65532:65532"
+    network_mode: "service:dir"
+    depends_on: [dir]
+    entrypoint: ["python", "/proxy.py", "3128"]
+    volumes: [./scripts/dev-egress-proxy.py:/proxy.py:ro]
+
+networks:
+  devhost: {}

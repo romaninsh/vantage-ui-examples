@@ -1,0 +1,23 @@
+# The public port, behind the ingress: discovery, sign-in, logout, admin and federation.
+kind: rest
+path: /
+routes:
+  GET /.well-known/openid-configuration: discovery
+  GET /jwks: jwks
+  GET /healthz: healthz
+  GET /authorize: authorize
+  GET /callback: callback
+  GET /logout: logout_start
+  POST /logout: logout
+  GET /admin/people: admin_people
+  PUT /admin/people/{person}: person_switch
+  PUT /admin/roles/{person}/{app}: role_set
+  DELETE /admin/roles/{person}/{app}: role_remove
+  PUT /admin/delegation-grants/{id}: grant_switch
+  PUT /admin/federation-rules/{id}: rule_switch
+actions: [discovery, jwks, healthz, authorize, callback, logout_start, logout, admin_people,
+  person_switch, role_set, role_remove, grant_switch, rule_switch]
+cookies: [__Host-dir_login, __Host-dir_sso]
+client_headers: [origin]               # the CSRF checks of POST /logout and the admin changes
+auth:
+  compose: none

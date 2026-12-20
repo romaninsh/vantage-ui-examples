@@ -1,0 +1,9 @@
+# Who changed access, and every refusal that matters. Never a token.
+datasource: main
+title: Audit event
+columns:
+  id: { type: int, flags: [id, auto] }
+  at: { type: int }
+  actor: { type: string }
+  action: { type: string }
+  detail: { type: string }

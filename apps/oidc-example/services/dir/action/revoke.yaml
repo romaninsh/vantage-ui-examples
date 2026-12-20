@@ -1,0 +1,22 @@
+# POST /revoke (internal, RFC 7009): a token the caller holds, and the tokens issued from it.
+# A refresh token takes its family with it (the access token issued beside it). Unknown or
+# foreign tokens answer 200 as well, so the caller learns nothing.
+kind: script
+body: |
+  let client = actions.client_auth(args);
+  if client == () { return respond(401, #{ error: "invalid_client" }); }
+  let now = now().unix;
+  let token = if args.token == () { () } else { table("token").get(hash_secret(args.token)) };
+  if token != () && token.client_id == client.id && token.revoked_at == () {
+    let tokens = table("token");
+    tokens.patch(token.hash, #{ revoked_at: now });
+    let family = if token.kind == "refresh" && token.parent != () {
+      tokens.where("parent", token.parent).list()
+    } else {
+      tokens.where("parent", token.hash).list()
+    };
+    for t in family {
+      if t.revoked_at == () { tokens.patch(t.hash, #{ revoked_at: now }); }
+    }
+  }
+  respond(200, #{}, #{ "cache-control": "no-store" })

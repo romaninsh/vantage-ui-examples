@@ -1,0 +1,38 @@
+# POST /introspect (internal, RFC 7662). Only the token's audience learns about it, and only
+# access tokens are introspectable. Roles are the subject's roles in the caller's app, read
+# now; nothing here is cached, so a change in dir shows on the next request (DESIGN.md D3).
+kind: script
+body: |
+  let client = actions.client_auth(args);
+  if client == () { return respond(401, #{ error: "invalid_client" }); }
+  let no_store = #{ "cache-control": "no-store" };
+  let inactive = respond(200, #{ active: false }, no_store);
+  let now = now().unix;
+  let token = if args.token == () { () } else { table("token").get(hash_secret(args.token)) };
+  if token == () || token.kind != "access" || token.aud != client.id
+      || token.revoked_at != () || token.expires_at <= now {
+    return inactive;
+  }
+  // Ended upstream: the code or token it came from, the SSO session, the person.
+  if token.parent != () {
+    let parent = table("token").get(token.parent);
+    if parent == () || parent.revoked_at != () { return inactive; }
+  }
+  if token.sso_session != () {
+    let sso = table("sso_session").get(token.sso_session);
+    if sso == () || sso.ended_at != () { return inactive; }
+  }
+  let answer = #{
+    active: true, client_id: token.client_id, aud: token.aud, scope: token.scope,
+    exp: token.expires_at,
+  };
+  if token.sub != () {
+    let person = table("person").get(token.sub);
+    // `active` reads back as 0/1 (VAN-815).
+    if person == () || !(person.active == true || person.active == 1) { return inactive; }
+    answer.sub = token.sub;
+    answer.roles = table("role").where("person_id", token.sub).where("app_id", client.id)
+                                .list().map(|r| r.role);
+  }
+  if token.act != () { answer.act = #{ client_id: token.act }; }
+  respond(200, answer, no_store)

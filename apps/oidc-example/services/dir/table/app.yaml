@@ -1,0 +1,8 @@
+datasource: main
+title: App
+columns:
+  id: { type: string, flags: [id, title] }          # client_id and audience
+  namespace: { type: string }                         # the workload: system:serviceaccount:<namespace>:<service_account>
+  service_account: { type: string }
+  redirect_uri: { type: string }                      # exact match; empty for apps nobody signs in to
+  post_logout_redirect_uri: { type: string }

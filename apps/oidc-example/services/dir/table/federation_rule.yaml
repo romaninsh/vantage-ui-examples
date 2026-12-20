@@ -1,0 +1,11 @@
+# External workloads (a GitHub Actions workflow) admitted by their platform's OIDC token.
+datasource: main
+title: Federation rule
+columns:
+  id: { type: string, flags: [id] }
+  app_id: { type: string }
+  issuer: { type: string }
+  audience: { type: string }
+  claims: { type: string }
+  max_age: { type: int }
+  enabled: { type: bool }

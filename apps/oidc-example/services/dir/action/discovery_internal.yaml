@@ -1,0 +1,6 @@
+# Discovery on the internal listener: the same issuer, keys served here (peak and sales can't
+# reach the ingress).
+kind: script
+body: |
+  import "oidc" as oidc;
+  oidc::metadata(app.issuer, app.internal, app.internal)

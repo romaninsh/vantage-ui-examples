@@ -1,0 +1,11 @@
+# GET /admin/people (public): people with their roles, for a dir admin.
+kind: script
+body: |
+  let caller = actions.admin_auth(#{ write: false });
+  if caller.status != () { return respond(caller.status, #{ error: "forbidden" }); }
+  let roles = table("role").list();
+  let people = table("person").list().map(|p| #{
+    id: p.id, email: p.email, name: p.name, active: p.active == true || p.active == 1,
+    roles: roles.filter(|r| r.person_id == p.id).map(|r| #{ app: r.app_id, role: r.role }),
+  });
+  respond(200, #{ people: people }, #{ "cache-control": "no-store" })

@@ -1,0 +1,21 @@
+# PUT /admin/roles/{person}/{app} (public): one role per person per app. Takes effect on the
+# next introspection, since nothing caches roles. Records role_set.
+kind: script
+body: |
+  let caller = actions.admin_auth(#{ write: true });
+  if caller.status != () { return respond(caller.status, #{ error: "forbidden" }); }
+  if args.role == () || args.role == "" { return respond(400, #{ error: "role is required" }); }
+  if table("person").get(args.person) == () || table("app").get(args.app) == () {
+    return respond(404, #{ error: "no such person or app" });
+  }
+  let id = `${args.person}:${args.app}`;
+  if table("role").get(id) == () {
+    table("role").insert(#{ id: id, person_id: args.person, app_id: args.app, role: args.role });
+  } else {
+    table("role").patch(id, #{ role: args.role });
+  }
+  table("audit_event").insert(#{
+    at: now().unix, actor: caller.person, action: "role_set",
+    detail: to_json(#{ person: args.person, app: args.app, role: args.role }),
+  });
+  respond(204)

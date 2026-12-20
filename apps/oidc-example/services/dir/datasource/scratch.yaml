@@ -1,0 +1,2 @@
+type: memory
+description: Sign-ins in flight; lost on restart, which only makes them start again

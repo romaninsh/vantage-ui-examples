@@ -1,0 +1,16 @@
+# PUT /admin/delegation-grants/{id} (public): `{"enabled": true|false}`. Disabling refuses new
+# exchanges under the grant and makes the tokens exchanged under it inactive at once.
+kind: script
+body: |
+  let caller = actions.admin_auth(#{ write: true });
+  if caller.status != () { return respond(caller.status, #{ error: "forbidden" }); }
+  if type_of(args.enabled) != "bool" { return respond(400, #{ error: "enabled must be true or false" }); }
+  if !table("delegation_grant").patch(args.id, #{ enabled: args.enabled }) {
+    return respond(404, #{ error: "no such grant" });
+  }
+  table("audit_event").insert(#{
+    at: now().unix, actor: caller.person,
+    action: if args.enabled { "delegation_enabled" } else { "delegation_disabled" },
+    detail: to_json(#{ grant: args.id }),
+  });
+  respond(204)

@@ -1,0 +1,9 @@
+# dir's single sign-on session; the __Host-dir_sso cookie holds a random value, `id` its hash.
+datasource: main
+title: SSO session
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string }
+  created_at: { type: int }
+  expires_at: { type: int }
+  ended_at: { type: int }

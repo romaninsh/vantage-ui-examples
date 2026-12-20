@@ -1,0 +1,66 @@
+# GET /callback (public): the provider's redirect (README.md). The state must match the
+# pre-login cookie's sign-in; the code is redeemed on the back channel with PKCE and the
+# client secret; the ID token is checked (keys by kid, iss, aud=dir, exp, nonce,
+# email_verified). The person is found by (iss, sub), or on a first sign-in by verified email.
+kind: script
+body: |
+  import "signin" as signin;
+  let now = now().unix;
+  let login = request.cookie("__Host-dir_login");
+  let pending = if login == () { () } else { table("pending_login").get(hash_secret(login)) };
+  if pending == () || pending.expires_at <= now || args.state != pending.state {
+    return respond(400, #{ error: "invalid_request", error_description: "no sign-in in progress here" });
+  }
+  table("pending_login").delete(pending.id);
+  let req = #{
+    client_id: pending.client_id, redirect_uri: pending.redirect_uri, state: pending.app_state,
+    nonce: pending.app_nonce, code_challenge: pending.code_challenge, scope: pending.scope,
+  };
+  let clear_login = #{ "__Host-dir_login": #{ max_age: 0 } };
+  let to_app = |params| respond(302, (), #{
+    location: signin::back(req.redirect_uri, params + #{ state: req.state }),
+    cookies: clear_login,
+  });
+  if args.error != () || args.code == () { return to_app.call(#{ error: "access_denied" }); }
+
+  let redeemed = http.request(#{
+    method: "POST", url: `${app.upstream_backchannel}/token`,
+    basic: #{ user: app.upstream_client_id, secret: "upstream_client_secret" },
+    form: #{
+      grant_type: "authorization_code", code: args.code,
+      redirect_uri: `${app.issuer}/callback`, code_verifier: pending.verifier,
+    },
+  });
+  if redeemed.status != 200 || redeemed.json?.id_token == () {
+    return to_app.call(#{ error: "server_error" });
+  }
+  let claims = session.check_id_token(redeemed.json.id_token, #{
+    issuer: app.upstream_issuer, audience: app.upstream_client_id,
+    discovery: `${app.upstream_backchannel}/.well-known/openid-configuration`,
+  });
+  if claims == () || claims.nonce != pending.nonce || claims.email_verified != true {
+    return to_app.call(#{ error: "access_denied" });
+  }
+
+  let person = table("person").where("idp_iss", claims.iss).where("idp_sub", claims.sub).first();
+  if person == () {
+    // First sign-in: bind (iss, sub) to the person with that address, unless already bound.
+    person = table("person").where("email", claims.email).first();
+    if person == () || person.idp_sub != () {
+      return to_app.call(#{ error: "access_denied" });
+    }
+    table("person").patch(person.id, #{ idp_iss: claims.iss, idp_sub: claims.sub });
+  }
+
+  let sso = random_string(43);
+  table("sso_session").insert(#{
+    id: hash_secret(sso), person_id: person.id, created_at: now, expires_at: now + 28800,
+  });
+  let t = #{
+    person: table("person"), role: table("role"), token: table("token"),
+    audit_event: table("audit_event"), sso_session: table("sso_session"),
+  };
+  respond(302, (), #{
+    location: signin::answer(t, req, person.id, hash_secret(sso), now),
+    cookies: clear_login + #{ "__Host-dir_sso": #{ value: sso } },
+  })

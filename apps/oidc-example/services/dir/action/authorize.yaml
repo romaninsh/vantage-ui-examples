@@ -1,0 +1,58 @@
+# GET /authorize (public): the code flow with PKCE S256 (README.md). The client and its exact
+# redirect_uri are checked first and answered with 400 JSON, never a redirect; after that,
+# errors go back to the app. With a dir SSO session the provider is skipped.
+kind: script
+body: |
+  import "signin" as signin;
+  let client = if args.client_id == () { () } else { table("app").get(args.client_id) };
+  if client == () || client.redirect_uri == () || client.redirect_uri == "" {
+    return respond(400, #{ error: "invalid_client" });
+  }
+  if args.redirect_uri != client.redirect_uri {
+    return respond(400, #{ error: "invalid_request" });
+  }
+  let refuse = |error, why| respond(302, (), #{ location: signin::back(client.redirect_uri, #{
+    error: error, error_description: why, state: args.state ?? "",
+  }) });
+  if args.response_type != "code" { return refuse.call("unsupported_response_type", "only the code flow"); }
+  if args.state == () || args.nonce == () { return refuse.call("invalid_request", "state and nonce are required"); }
+  if args.code_challenge == () || args.code_challenge_method != "S256" {
+    return refuse.call("invalid_request", "PKCE S256 is required");
+  }
+  if args.scope == () || !args.scope.split(" ").contains("openid") {
+    return refuse.call("invalid_scope", "scope must contain openid");
+  }
+  let req = #{
+    client_id: client.id, redirect_uri: client.redirect_uri, state: args.state,
+    nonce: args.nonce, code_challenge: args.code_challenge, scope: args.scope,
+  };
+  let now = now().unix;
+  let t = #{
+    person: table("person"), role: table("role"), token: table("token"),
+    audit_event: table("audit_event"), sso_session: table("sso_session"),
+  };
+
+  let sso = signin::sso_of(t, request.cookie("__Host-dir_sso"), now);
+  if sso != () {
+    return respond(302, (), #{ location: signin::answer(t, req, sso.person_id, sso.id, now) });
+  }
+
+  // To the provider, remembering the app's request under a cookie only this browser holds.
+  let login = random_string(43);
+  let pending = #{
+    id: hash_secret(login), state: random_string(32), nonce: random_string(32),
+    verifier: random_string(64), client_id: req.client_id, redirect_uri: req.redirect_uri,
+    app_state: req.state, app_nonce: req.nonce, code_challenge: req.code_challenge,
+    scope: req.scope, expires_at: now + 600,
+  };
+  table("pending_login").insert(pending);
+  let location = `${app.upstream_issuer}/authorize?` + url_query(#{
+    response_type: "code", client_id: app.upstream_client_id,
+    redirect_uri: `${app.issuer}/callback`, scope: "openid email profile",
+    state: pending.state, nonce: pending.nonce,
+    code_challenge: pkce_s256(pending.verifier), code_challenge_method: "S256",
+  });
+  respond(302, (), #{
+    location: location,
+    cookies: #{ "__Host-dir_login": #{ value: login, max_age: 600 } },
+  })

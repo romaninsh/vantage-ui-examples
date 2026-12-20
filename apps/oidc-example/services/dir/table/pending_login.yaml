@@ -1,0 +1,17 @@
+# A sign-in between /authorize and /callback: dir's own request to the provider, and the
+# app's request it answers once the person is known. Keyed by the hash of the
+# __Host-dir_login cookie, so only the browser that started it can finish it.
+datasource: scratch
+title: Pending login
+columns:
+  id: { type: string, flags: [id] }
+  state: { type: string }            # dir's state, nonce and PKCE verifier toward the provider
+  nonce: { type: string }
+  verifier: { type: string }
+  client_id: { type: string }        # the app's authorization request
+  redirect_uri: { type: string }
+  app_state: { type: string }
+  app_nonce: { type: string }
+  code_challenge: { type: string }
+  scope: { type: string }
+  expires_at: { type: int }

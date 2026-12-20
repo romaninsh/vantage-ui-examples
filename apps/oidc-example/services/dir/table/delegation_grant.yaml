@@ -1,0 +1,9 @@
+# An app may act toward another on behalf of a person signed in to it (RFC 8693 token exchange).
+datasource: main
+title: Delegation grant
+columns:
+  id: { type: string, flags: [id] }
+  actor_app: { type: string }
+  target_app: { type: string }
+  scope: { type: string }
+  enabled: { type: bool }
