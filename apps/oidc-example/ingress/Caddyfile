@@ -1,0 +1,36 @@
+# The ingress: TLS termination and host routing only, no auth decisions (DESIGN.md section 1).
+# *.localtest.me resolves to 127.0.0.1 on the host; inside compose the harness reaches these
+# names through the ingress's network aliases. Caddy's local CA signs the certificates.
+{
+	local_certs
+	skip_install_trust
+}
+
+(headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+
+idp.localtest.me {
+	import headers
+	reverse_proxy idp-mock.pub-idp:8080
+}
+
+dir.localtest.me {
+	import headers
+	reverse_proxy dir.pub-dir:8080
+}
+
+peak.localtest.me {
+	import headers
+	reverse_proxy peak.pub-peak:8080
+}
+
+sales.localtest.me {
+	import headers
+	reverse_proxy sales.pub-sales:8080
+}

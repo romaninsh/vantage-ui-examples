@@ -1,0 +1,249 @@
+# The cluster, in docker compose. Each Kubernetes namespace is one service; each
+# NetworkPolicy edge in docs/DESIGN.md section 7 is one network shared by exactly the two
+# sides. A service binds every listener to its address on the one network that listener
+# serves (PUBLIC_BIND / INTERNAL_BIND), so a port is reachable only along its edge.
+# DESIGN.md section 12 lists what this doesn't prove about a real cluster.
+#
+#   ./scripts/seed.sh && ./scripts/pki.sh && docker compose up -d --build
+#
+# Outside the cluster: idp-mock (people sign in), gha-mock (GitHub Actions' token issuer), and
+# the lead ingestor, a workflow run that the harness plays through the ingress.
+#   docker compose run --rm tests
+#
+# The test harness reaches each test hook over its own network (`hooks-*`), shared by that one
+# service and the harness, so no service can call another one's hooks. dir, peak and sales are
+# on no network they don't need.
+#
+# The services aren't implemented yet: `docker compose config` validates this file.
+
+name: oidc-example
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  user: "65532:65532"
+  tmpfs: [/tmp]
+
+# A network probe shares one service's network stack (`network_mode: service:<name>`), so it
+# reaches exactly what that service reaches. The tests `docker exec` curl in it.
+x-probe: &probe
+  image: curlimages/curl:8.11.1
+  command: [sleep, infinity]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # ---- outside the cluster -------------------------------------------------------------------
+  idp-mock:
+    <<: *hardened
+    build: services/idp-mock
+    environment:
+      ISSUER: https://idp.localtest.me
+      DB: /data/idp-mock.sqlite
+      PUBLIC_BIND: idp-mock.pub-idp:8080      # browsers, through the ingress
+      BACKCHANNEL_BIND: idp.egress:8080       # dir's token and JWKS calls ("the internet")
+      TEST_BIND: idp-mock.hooks:8081          # /_test: the harness only
+    volumes: [./data/idp-mock.sqlite:/data/idp-mock.sqlite]
+    networks:
+      pub-idp: {aliases: [idp-mock.pub-idp]}
+      egress: {aliases: [idp.egress, accounts.google.example]}
+      hooks-idp: {aliases: [idp-mock.hooks]}
+
+  gha-mock:
+    <<: *hardened
+    build: services/gha-mock
+    environment:
+      ISSUER: https://gha-mock.egress:8443
+      PUBLIC_BIND: gha-mock.egress:8443       # discovery and JWKS ("the internet": dir only)
+      TEST_BIND: gha-mock.hooks:8081          # /_test: the harness plays the workflow run
+      TLS_CERT: /pki/gha-mock.crt
+      TLS_KEY: /pki/gha-mock.key
+    volumes: [./.pki/gha-mock:/pki:ro]
+    networks:
+      egress: {aliases: [gha-mock.egress]}
+      hooks-gha: {aliases: [gha-mock.hooks]}
+
+  ingress:
+    image: caddy:2.8-alpine
+    volumes:
+      - ./ingress/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data                      # Caddy's local CA: the tests trust its root
+    ports: ["443:443"]                        # the only published port
+    networks:
+      pub-idp: {}
+      pub-dir: {}
+      pub-peak: {}
+      pub-sales: {}
+      harness:
+        aliases: [idp.localtest.me, dir.localtest.me, peak.localtest.me, sales.localtest.me]
+
+  # ---- kube-system -----------------------------------------------------------------------------
+  kube-mock:
+    <<: *hardened
+    build: services/kube-mock
+    environment:
+      ISSUER: https://kubernetes.default.svc.cluster.local
+      DB: /data/kube-mock.sqlite
+      API_BIND: kubernetes.default.svc.cluster.local:6443   # discovery, JWKS, TokenReview
+      TEST_BIND: kube-mock.hooks:8081                        # mint tokens, delete/restore pods
+      PROJECTED_ROOT: /projected                             # /projected/<namespace>/<pod>/<path>
+      TLS_CERT: /pki/kube-mock.crt
+      TLS_KEY: /pki/kube-mock.key
+    volumes:
+      - ./data/kube-mock.sqlite:/data/kube-mock.sqlite
+      - ./.pki/kube-mock:/pki:ro
+      - sa-dir:/projected/dir/dir-0
+      - sa-peak:/projected/peak/peak-0
+      - sa-sales:/projected/sales/sales-0
+      - sa-rogue:/projected/rogue/rogue-0
+    networks:
+      kube-api: {aliases: [kubernetes.default.svc.cluster.local]}
+      hooks-kube: {aliases: [kube-mock.hooks]}
+
+  # ---- namespace dir -------------------------------------------------------------------------------
+  dir:
+    <<: *hardened
+    build: services/dir
+    environment:
+      ISSUER: https://dir.localtest.me
+      DB: /data/dir.sqlite
+      PUBLIC_BIND: dir.pub-dir:8080            # /authorize, /callback, /logout, discovery, JWKS, /admin, /federation/token
+      INTERNAL_BIND: dir.dir.svc.cluster.local:8443   # /token, /introspect, /revoke, and discovery and JWKS again (TLS)
+      UPSTREAM_ISSUER: https://idp.localtest.me
+      UPSTREAM_BACKCHANNEL: http://idp.egress:8080
+      UPSTREAM_CLIENT_ID: dir
+      UPSTREAM_CLIENT_SECRET: dir-mock-secret  # mock only; in production a Secret mounted here alone
+      # Federated issuers (federation_rule.issuer) are fetched over `egress`; the mock's
+      # certificate comes from the cluster CA, which stands in for the public web PKI here.
+      FEDERATION_RATE_LIMIT: "120/60s"         # per source address, on /federation/token
+      KUBE_ISSUER: https://kubernetes.default.svc.cluster.local
+      KUBE_API: https://kubernetes.default.svc.cluster.local:6443
+      KUBE_TOKEN_FILE: /var/run/secrets/tokens/kube-token
+      CLUSTER_CA: /pki/ca.crt
+      TLS_CERT: /pki/dir.crt
+      TLS_KEY: /pki/dir.key
+    volumes:
+      - ./data/dir.sqlite:/data/dir.sqlite
+      - ./.pki/dir:/pki:ro
+      - sa-dir:/var/run/secrets/tokens:ro
+    networks:
+      pub-dir: {aliases: [dir.pub-dir]}
+      int-dir: {aliases: [dir.dir.svc.cluster.local]}
+      egress: {}
+      kube-api: {}
+
+  # ---- namespace peak ------------------------------------------------------------------------------
+  peak:
+    <<: *hardened
+    build: services/peak
+    environment:
+      APP_ID: peak
+      PUBLIC_URL: https://peak.localtest.me
+      DB: /data/peak.sqlite
+      PUBLIC_BIND: peak.pub-peak:8080          # browser routes, session cookie; POST /add (bearer)
+      INTERNAL_BIND: peak.peak.svc.cluster.local:9443   # /internal/leads (TLS, bearer only)
+      TEST_BIND: peak.hooks:8081               # /_test: add a lead, age sessions. Never set in a real deployment.
+      SESSION_IDLE_SECONDS: "900"
+      DIR_ISSUER: https://dir.localtest.me     # what `iss` must say
+      DIR_METADATA: https://dir.dir.svc.cluster.local:8443/.well-known/openid-configuration
+      DIR_INTERNAL: https://dir.dir.svc.cluster.local:8443
+      SALES_INTERNAL: https://sales.sales.svc.cluster.local:9443
+      SA_TOKEN_FILE: /var/run/secrets/tokens/dir-token   # read on every use: the kubelet rotates it
+      CLUSTER_CA: /pki/ca.crt
+      TLS_CERT: /pki/peak.crt
+      TLS_KEY: /pki/peak.key
+    volumes:
+      - ./data/peak.sqlite:/data/peak.sqlite
+      - ./.pki/peak:/pki:ro
+      - sa-peak:/var/run/secrets/tokens:ro
+    networks:
+      pub-peak: {aliases: [peak.pub-peak]}
+      int-dir: {}
+      int-peak: {aliases: [peak.peak.svc.cluster.local]}
+      int-sales: {}
+      hooks-peak: {aliases: [peak.hooks]}
+
+  # ---- namespace sales -----------------------------------------------------------------------------
+  sales:
+    <<: *hardened
+    build: services/sales
+    environment:
+      APP_ID: sales
+      PUBLIC_URL: https://sales.localtest.me
+      DB: /data/sales.sqlite
+      PUBLIC_BIND: sales.pub-sales:8080
+      INTERNAL_BIND: sales.sales.svc.cluster.local:9443  # /internal/contacts (TLS, bearer only)
+      SESSION_IDLE_SECONDS: "900"
+      DIR_ISSUER: https://dir.localtest.me
+      DIR_METADATA: https://dir.dir.svc.cluster.local:8443/.well-known/openid-configuration
+      DIR_INTERNAL: https://dir.dir.svc.cluster.local:8443
+      PEAK_INTERNAL: https://peak.peak.svc.cluster.local:9443
+      SA_TOKEN_FILE: /var/run/secrets/tokens/dir-token
+      CLUSTER_CA: /pki/ca.crt
+      TLS_CERT: /pki/sales.crt
+      TLS_KEY: /pki/sales.key
+    volumes:
+      - ./data/sales.sqlite:/data/sales.sqlite
+      - ./.pki/sales:/pki:ro
+      - sa-sales:/var/run/secrets/tokens:ro
+    networks:
+      pub-sales: {aliases: [sales.pub-sales]}
+      int-dir: {}
+      int-peak: {}
+      int-sales: {aliases: [sales.sales.svc.cluster.local]}
+
+  # ---- network probes ------------------------------------------------------------------------------
+  probe-ingress: {<<: *probe, network_mode: "service:ingress", depends_on: [ingress]}
+  probe-dir:     {<<: *probe, network_mode: "service:dir", depends_on: [dir]}
+  probe-peak:    {<<: *probe, network_mode: "service:peak", depends_on: [peak]}
+  probe-sales:   {<<: *probe, network_mode: "service:sales", depends_on: [sales]}
+  # A workload in a namespace nobody listed. kube-mock projects it a valid token (sa-rogue).
+  probe-rogue:   {<<: *probe, networks: [rogue]}
+
+  # ---- the test harness ----------------------------------------------------------------------------
+  # Plays the browser (through the ingress) and, for the misuse tests, a workload holding a
+  # stolen or minted token (on the internal networks). It reads projected tokens like an
+  # attacker who broke into a pod would.
+  tests:
+    build: tests
+    profiles: [tests]
+    depends_on: [ingress, idp-mock, gha-mock, kube-mock, dir, peak, sales,
+                 probe-ingress, probe-dir, probe-peak, probe-sales, probe-rogue]
+    environment:
+      CADDY_ROOT: /caddy/pki/authorities/local/root.crt
+      CLUSTER_CA: /pki/ca.crt
+      COMPOSE_PROJECT: oidc-example
+    volumes:
+      - caddy-data:/caddy:ro
+      - ./.pki/ca:/pki:ro
+      - ./data:/data:ro                        # only for the data-at-rest checks
+      - sa-peak:/stolen/peak:ro
+      - sa-sales:/stolen/sales:ro
+      - sa-rogue:/stolen/rogue:ro
+      - /var/run/docker.sock:/var/run/docker.sock   # network probes, stopping services
+    networks: [harness, int-dir, int-peak, int-sales, hooks-idp, hooks-gha, hooks-kube, hooks-peak]
+
+networks:
+  harness: {}                                  # the ingress and the harness ("the internet")
+  pub-idp: {internal: true}
+  pub-dir: {internal: true}
+  pub-peak: {internal: true}
+  pub-sales: {internal: true}
+  egress: {internal: true}
+  kube-api: {internal: true}
+  int-dir: {internal: true}
+  int-peak: {internal: true}
+  int-sales: {internal: true}
+  rogue: {internal: true}
+  hooks-idp: {internal: true}
+  hooks-gha: {internal: true}
+  hooks-kube: {internal: true}
+  hooks-peak: {internal: true}
+
+volumes:
+  caddy-data: {}
+  sa-dir: {}
+  sa-peak: {}
+  sa-sales: {}
+  sa-rogue: {}
