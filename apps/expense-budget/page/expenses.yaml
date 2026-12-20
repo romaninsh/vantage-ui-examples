@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: My expenses
+body:
+  - kind: binder
+    name: expenses
+    observe: expense
+    params:
+      columns:
+        note: { label: Note }
+        amount: { label: Amount }
+        status: { label: Status }
+      row_actions:
+        - submit_expense
+      toolbar:
+        - submit_all

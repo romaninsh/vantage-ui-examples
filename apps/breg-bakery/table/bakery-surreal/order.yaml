@@ -16,16 +16,49 @@ columns:
   client.name: { type: string }
   bakery.name: { type: string }
   invoice.number: { type: string }
+  # The same names under plain keys, for the Summary record view: there
+  # `record.client.name` walks into the record link (unknown property)
+  # instead of reading the dotted column.
+  client_name: { type: string, expr: 'surreal::expr("client.name")' }
+  shop_name: { type: string, expr: 'surreal::expr("bakery.name")' }
+  invoice_number: { type: string, expr: 'surreal::expr("invoice.number")' }
   is_deleted: { type: bool }
   created_at: { type: datetime }
   # `array<object>` of { product, quantity, price }. There is no array column
   # type, and the raw JSON is unreadable in a cell, so the pages leave it out
   # of their `columns:` — `order_totals` folds it into a number instead.
   lines: { type: string }
+  # The Summary tab's numbers, folded from `lines` by the database on read.
+  units: { type: int, expr: 'surreal::expr("math::sum(lines.quantity)")' }
+  # Pence, exact; `total_display` formats it.
+  total: { type: int, expr: 'surreal::expr("math::sum(lines.map(|$l| $l.quantity * $l.price))")' }
+  total_display:
+    type: string
+    lazy: |
+      let total = row.total.to_int();
+      let pence = total % 100;
+      "£" + (total / 100) + "." + (if pence < 10 { "0" } else { "" }) + pence
+  # One line per product, "6 × Belgian Bun @ £1.55 = £9.30", with the
+  # product's name read through its record link while the row is at hand.
+  lines_text:
+    type: string
+    expr: >-
+      surreal::expr("array::join(lines.map(|$l| <string>$l.quantity + ' × ' + $l.product.name
+      + ' @ £' + <string>math::floor($l.price / 100) + '.' + string::slice('0' + <string>($l.price % 100), -2)
+      + ' = £' + <string>math::floor($l.quantity * $l.price / 100) + '.' + string::slice('0' + <string>($l.quantity * $l.price % 100), -2)),
+      '\n')")
   # A closed set, and the database asserts it too. Declaring it here is what
   # turns the form field into a dropdown instead of free text.
   status:
     type: string
     enum: [placed, confirmed, in_production, ready, delivered, picked_up, cancelled]
+  # "in_production" → "In production", for the Summary tab's badge (a
+  # record view has no `labels:` map like a grid column does).
+  status_label:
+    type: string
+    lazy: |
+      let s = row.status.to_string();
+      s.replace("_", " ");
+      s.sub_string(0, 1).to_upper() + s.sub_string(1)
   cancellation_reason: { type: string }
   cancellation_note: { type: string }

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: surreal-db
+description: Bureau of Orbital Achievements, beyond the Urals.
+url: ${secret.surreal_url}
+namespace: main
+database: main
+username: ${secret.surreal_user}
+password: ${secret.surreal_pass}

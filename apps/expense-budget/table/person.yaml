@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: auth
+title: Person
+columns:
+  id: { type: int, flags: [id] }
+  name: { type: string, flags: [title] }
+  login: { type: string }
+  password_hash: { type: string, flags: [hidden] }

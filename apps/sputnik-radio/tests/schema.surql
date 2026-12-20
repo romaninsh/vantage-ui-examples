@@ -1,0 +1,4 @@
+DEFINE TABLE IF NOT EXISTS satellite SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON satellite TYPE string;
+DEFINE FIELD IF NOT EXISTS launched ON satellite TYPE datetime;
+DEFINE FIELD IF NOT EXISTS beeps ON satellite TYPE int DEFAULT 0;

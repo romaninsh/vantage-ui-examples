@@ -15,6 +15,10 @@
 # gitignore does not apply to already-tracked files, so they had to be
 # `git rm --cached`-ed as well. Same applies if any reappear.
 **/.agents/
+# The same bundles copied for Claude Code, its local settings, and the
+# browser tool's screenshots: per machine, never content.
+**/.claude/
+**/.playwright-mcp/
 
 # Per-app local secrets — inventory/.env can hold real credentials (AWS keys,
 # tokens). Never commit; .env.example documents the shape.

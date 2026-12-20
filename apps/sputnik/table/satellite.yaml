@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./table-schema-1.json
+name: satellite
+datasource: orbit
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, label: Спутник, flags: [mandatory, title, searchable] }
+  launched: { type: timestamp, label: Запущен, date_precision: day, flags: [mandatory] }
+  beeps: { type: int, label: Писков }
+  # "5 120 774": beeps with the digits grouped, for grids and the board.
+  beeps_display:
+    type: string
+    label: Писков
+    expr: |-
+      surreal::expr("IF beeps >= 1000000 THEN string::concat(beeps / 1000000, ' ', string::slice(string::concat('00', beeps / 1000 % 1000), -3), ' ', string::slice(string::concat('00', beeps % 1000), -3)) ELSE IF beeps >= 1000 THEN string::concat(beeps / 1000, ' ', string::slice(string::concat('00', beeps % 1000), -3)) ELSE <string> beeps END")

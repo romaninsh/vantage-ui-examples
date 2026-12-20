@@ -10,7 +10,8 @@
 # it dies only on an explicit `docker volume rm` / `down --volumes`.
 services:
   surrealdb:
-    image: surrealdb/surrealdb:latest
+    # Pinned to 3.x: 4.0 refuses to open the 3.x data in this volume.
+    image: surrealdb/surrealdb:v3
     # The volume mounts at /home/nonroot — the one path the image
     # already owns as its stock `nonroot` user. Docker copies that
     # ownership into a fresh named volume, so the service runs

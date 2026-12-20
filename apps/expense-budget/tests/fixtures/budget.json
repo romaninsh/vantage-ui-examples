@@ -1,0 +1,7 @@
+{
+  "expense": [
+    { "id": 1, "owner_id": 1, "amount": 300, "status": "submitted", "note": "Ana: train tickets" },
+    { "id": 2, "owner_id": 1, "amount": 200, "status": "draft", "note": "Ana: hotel" },
+    { "id": 3, "owner_id": 2, "amount": 600, "status": "submitted", "note": "Ben: laptop" }
+  ]
+}

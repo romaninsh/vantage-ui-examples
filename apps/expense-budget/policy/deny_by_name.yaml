@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./policy-schema-1.json
+description: submit_all is denied by name; submit_expense stays allowed.
+rules:
+  - name: no-submit-all
+    match:
+      any:
+        - kinds: [action]
+          names: [submit_all]
+    deny:
+      actions: [invoke]

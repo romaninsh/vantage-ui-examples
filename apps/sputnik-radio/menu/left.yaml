@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: Бюро орбитальных достижений
+items:
+  - page: beeps
+    label: Табло писков
+    icon: Rocket

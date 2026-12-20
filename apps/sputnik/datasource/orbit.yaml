@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: surreal-db
+description: Центральная база SurrealDB Бюро за Уралом.
+url: ${secret.surreal_url}
+namespace: main
+database: main
+username: ${secret.surreal_user}
+password: ${secret.surreal_pass}

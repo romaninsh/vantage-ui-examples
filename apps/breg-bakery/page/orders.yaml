@@ -7,6 +7,8 @@ body:
     params:
       # Newest first — the row a campaign just wrote lands on top.
       default_sort: { column: created_at, direction: desc }
+      # Selecting an order opens its Summary first: products, total, invoice.
+      views: [order_summary]
       # A record id is noise on a page. Naming a column list drops `id` and
       # the raw foreign keys, and a dotted name reads through the reference
       # to the target's own title — no column declared on the table.

@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Reads every owner's submitted total (the `owner_id` exception names this
+# action) and refuses a submit that takes the team over 1000.
+kind: script
+table: expense
+label: Submit
+body: |
+  if row.status != "draft" { fail("only a draft can be submitted"); }
+  let total = 0;
+  for e in table("expense").where("status", "submitted").list() { total += e.amount; }
+  if total + row.amount > 1000 {
+    fail(`over the team budget: ${total} + ${row.amount} > 1000`);
+  }
+  row.status = "submitted";
+  row.flash();
+  #{ id: row.id, team_total: total }

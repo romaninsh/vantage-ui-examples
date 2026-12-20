@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=./view-schema-1.json
+# The Orders page's first tab: what the selected order is, at a glance.
+title: Summary
+table: bakery-surreal/order
+body:
+  - kind: row
+    gap: 8
+    children:
+      - kind: label
+        text: "${record.client_name}"
+        style: heading
+      - kind: badge
+        text: "${record.status_label}"
+        color:
+          green: [Delivered, Picked up]
+          yellow: [In production, Ready]
+          red: [Cancelled]
+          muted: [Placed, Confirmed]
+  - kind: label
+    text: "${record.shop_name}"
+    secondary: "Placed ${date_human(record.created_at)}"
+    style: muted
+  - kind: row
+    gap: 24
+    children:
+      - kind: stat
+        label: Total
+        value: "${record.total_display}"
+      - kind: stat
+        label: Items
+        value: "${record.units}"
+      - kind: stat
+        label: Invoice
+        value: "${record.invoice_number}"
+  - kind: separator
+    label: Products
+  - kind: label
+    text: "${record.lines_text}"
+  - kind: when
+    condition: 'record.status == "cancelled"'
+    children:
+      - kind: separator
+        label: Cancelled
+      - kind: label
+        text: "${record.cancellation_reason}"
+        secondary: "${record.cancellation_note}"
+        style: muted

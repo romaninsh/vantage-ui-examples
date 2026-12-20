@@ -1,0 +1,12 @@
+CREATE satellite:sputnik_1 SET name = "Спутник-1", launched = d"1957-10-04T19:28:34Z", beeps = 1440000;
+CREATE satellite:sputnik_2 SET name = "Спутник-2", launched = d"1957-11-03T02:30:00Z", beeps = 982311;
+CREATE satellite:sputnik_3 SET name = "Спутник-3", launched = d"1958-05-15T07:12:00Z", beeps = 2310457;
+CREATE satellite:luna_3 SET name = "Луна-3", launched = d"1959-10-04T00:43:40Z", beeps = 512930;
+CREATE satellite:vostok_1 SET name = "Восток-1", launched = d"1961-04-12T06:07:00Z", beeps = 108;
+CREATE satellite:kosmos_4 SET name = "Космос-4", launched = d"1962-04-26T10:02:00Z", beeps = 77845;
+CREATE satellite:elektron_1 SET name = "Электрон-1", launched = d"1964-01-30T09:45:00Z", beeps = 3402118;
+CREATE satellite:molniya_1 SET name = "Молния-1", launched = d"1965-04-23T01:52:00Z", beeps = 5120774;
+CREATE satellite:proton_1 SET name = "Протон-1", launched = d"1965-07-16T11:16:00Z", beeps = 245006;
+CREATE satellite:venera_3 SET name = "Венера-3", launched = d"1965-11-16T04:19:00Z", beeps = 1984003;
+CREATE satellite:meteor_1 SET name = "Метеор-1", launched = d"1969-03-26T12:00:00Z", beeps = 4410925;
+CREATE satellite:salyut_1 SET name = "Салют-1", launched = d"1971-04-19T01:40:00Z", beeps = 3001971;

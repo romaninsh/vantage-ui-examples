@@ -1,0 +1,35 @@
+# A policy that denies an action, as the real app answers it. Tests compile the
+# `local` profile's policies, so the by-name scenarios hold when application.yaml
+# binds deny_by_name and the by-table ones when it binds deny_by_table.
+fixtures: budget
+vars:
+  ana_draft: { record: expense, id: 2 }
+
+scenarios:
+  by-name-submit-all:
+    session: { app: team, uid: 1, name: Ana }
+    steps:
+      - step: deny_by_name refuses submit_all
+        do: { action: submit_all }
+        fails: "action `submit_all` is denied"
+
+  by-name-submit-expense:
+    session: { app: team, uid: 1, name: Ana }
+    steps:
+      - step: submit_expense is not named, so the budget refuses it
+        do: { record: $ana_draft, action: submit_expense }
+        fails: "over the team budget: 900 + 200 > 1000"
+
+  by-table-submit-expense:
+    session: { app: team, uid: 1, name: Ana }
+    steps:
+      - step: deny_by_table refuses submit_expense, an action on expense
+        do: { record: $ana_draft, action: submit_expense }
+        fails: "action `submit_expense` is denied"
+
+  by-table-submit-all:
+    session: { app: team, uid: 1, name: Ana }
+    steps:
+      - step: submit_all has no table; its call to submit_expense is refused
+        do: { action: submit_all }
+        fails: "action `submit_expense` is denied"

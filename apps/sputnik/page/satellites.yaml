@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Спутники
+body:
+  - kind: binder
+    name: satellites
+    observe: satellite
+    params:
+      columns:
+        name: { label: Спутник, pin: true }
+        launched: { label: Запущен, date_precision: day, time_precision: minutes }
+        beeps_display: { label: Писков }
+      default_sort: { column: beeps, direction: desc }

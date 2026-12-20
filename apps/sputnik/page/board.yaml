@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Табло писков
+body:
+  - kind: row
+    children:
+      - kind: stat
+        observe: satellite
+        params: { label: "Спутников на орбите", icon: Rocket, color: blue }
+  - kind: chart
+    observe: { script: 'scenery("satellite").sort("beeps", "desc")' }
+    params: { x: name, y: beeps, label: "Писки по спутникам" }

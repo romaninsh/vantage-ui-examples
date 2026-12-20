@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Fuel (SurrealDB, two lists)
+body:
+  - kind: row
+    children:
+      - kind: column
+        children:
+          - kind: label
+            params: { text: "van-1", style: muted }
+          - kind: label
+            observe: { script: 'scenery("fuel_surreal").where("vehicle", "van-1").sort("filled_on", "asc")' }
+            params: { text: "…", style: heading, column: total_litres }
+          - kind: grid
+            name: van_one
+            observe: { script: 'scenery("fuel_surreal").where("vehicle", "van-1").sort("filled_on", "asc")' }
+            params:
+              columns: [vehicle, filled_on, litres, total_litres]
+      - kind: column
+        children:
+          - kind: label
+            params: { text: "van-2", style: muted }
+          - kind: label
+            observe: { script: 'scenery("fuel_surreal").where("vehicle", "van-2").sort("filled_on", "asc")' }
+            params: { text: "…", style: heading, column: total_litres }
+          - kind: grid
+            name: van_two
+            observe: { script: 'scenery("fuel_surreal").where("vehicle", "van-2").sort("filled_on", "asc")' }
+            params:
+              columns: [vehicle, filled_on, litres, total_litres]

@@ -1,0 +1,17 @@
+# One action calling another, on three hosts. The team's monthly budget is
+# 1000; submit_expense reads every owner's submitted total through its
+# action exception. submit_all calls it for each of the caller's drafts.
+home: expenses
+# The desktop is Ana, narrowed like any session.
+desktop_full_access: false
+session:
+  identity: person
+  signed_out: [sign_in]
+  desktop: '#{ uid: 1, name: "Ana" }'
+  fields:
+    uid: {}
+    name: {}
+# One policy file per case (see README, "Policy denies"): deny_by_name or deny_by_table.
+profiles:
+  local:
+    policies: [deny_by_name]

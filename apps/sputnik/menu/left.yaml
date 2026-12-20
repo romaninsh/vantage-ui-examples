@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: Бюро орбитальных достижений
+items:
+  - page: board
+    label: Табло писков
+    icon: Volume2
+  - page: satellites
+    label: Спутники
+    icon: Rocket
