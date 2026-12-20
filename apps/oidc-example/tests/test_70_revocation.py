@@ -4,6 +4,7 @@
 import pytest
 
 from lib import cluster, env, oauth
+from lib.race import at_once, won
 from lib.browser import Browser
 
 pytestmark = pytest.mark.mutates
@@ -52,6 +53,24 @@ def test_refresh_rechecks_rule_1(dir_admin):
     with dir_admin.without_role("peter", "peak", restore="viewer"):
         r = oauth.token("peak", grant_type="refresh_token", refresh_token=tokens.refresh_token)
         assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+
+
+def test_a_code_is_refused_when_rule_1_no_longer_holds(dir_admin):
+    """Rule 1 is checked again when the code is redeemed, not only when it was issued."""
+    code = oauth.code_for("peak", "peter")
+    with dir_admin.without_role("peter", "peak", restore="viewer"):
+        r = code.redeem()
+        assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+
+
+def test_a_refresh_token_spent_several_times_at_once_still_works_once():
+    """Rotation must hold under concurrency: one new pair at most, and because the old refresh
+    token was spent again, the whole family is revoked."""
+    first = oauth.tokens_as("peak", "peter")
+    winners = won(at_once(lambda: oauth.token("peak", grant_type="refresh_token",
+                                              refresh_token=first.refresh_token)))
+    assert len(winners) == 1, f"{len(winners)} rotations of one refresh token succeeded"
+    assert oauth.active("peak", winners[0].json()["access_token"])["active"] is False
 
 
 def test_only_a_dir_admin_changes_access(session):

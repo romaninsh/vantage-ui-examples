@@ -311,6 +311,9 @@ The tests talk to the public APIs, through a session obtained by signing in as e
 35. An idle session ends.
 36. Nobody signs in as the ingestor, and no workload authenticates as it.
 37. Refresh tokens and codes aren't introspectable.
+38. A code, a refresh token or a GitHub token sent several times at once works once (atomic single use).
+39. A code is refused when rule 1 stopped holding between issue and redemption.
+40. No port of dir other than its two listeners answers anyone outside its pod.
 
 ## 11. External workload: the lead ingestor
 

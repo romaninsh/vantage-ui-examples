@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from lib import cluster, env, oauth
+from lib.race import at_once, won
 from lib.browser import Browser
 
 JWT = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]*")
@@ -163,6 +164,15 @@ def test_a_redeemed_code_redeemed_again_revokes_what_it_issued():
     again = code.redeem()
     assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
     assert oauth.active("sales", issued.json()["access_token"])["active"] is False
+
+
+def test_a_code_redeemed_several_times_at_once_still_works_once():
+    """Single use must hold when the redemptions arrive together, not just one after another:
+    exactly one wins, and since the code was used again, what it issued is revoked."""
+    code = oauth.code_for("sales", "peter")
+    winners = won(at_once(code.redeem))
+    assert len(winners) == 1, f"{len(winners)} redemptions of one code succeeded"
+    assert oauth.active("sales", winners[0].json()["access_token"])["active"] is False
 
 
 def test_a_code_needs_its_verifier():

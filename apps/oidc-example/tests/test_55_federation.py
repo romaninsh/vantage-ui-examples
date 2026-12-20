@@ -7,6 +7,7 @@ import time
 import pytest
 
 from lib import env, gha, oauth
+from lib.race import at_once, won
 
 
 def test_the_ingest_workflow_adds_a_lead():
@@ -71,6 +72,13 @@ def test_a_github_token_works_once():
     assert gha.federate(token).status_code == 200
     again = gha.federate(token)
     assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
+
+
+def test_a_github_token_sent_several_times_at_once_still_works_once():
+    """The jti check must hold when the copies arrive together."""
+    token = gha.run_token()
+    winners = won(at_once(lambda: gha.federate(token)))
+    assert len(winners) == 1, f"{len(winners)} exchanges of one GitHub token succeeded"
 
 
 @pytest.mark.parametrize("audience,scope,error", [
