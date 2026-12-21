@@ -1,0 +1,35 @@
+# GET /api/leads (public): peak's lead ids, fetched for this request with sales's own
+# client-credentials token, and the viewer's event leads, with rule 4 applied (README.md).
+# A claim on an id peak no longer lists isn't shown; peak down is 503, never a stale list.
+kind: script
+body: |
+  import "rule4" as rule4;
+  let no_store = #{ "cache-control": "no-store" };
+  let viewer = actions.session_auth(#{});
+  if viewer.status != () { return respond(viewer.status, #{ error: "unauthorized" }, no_store); }
+  let me = viewer.intro.sub;
+  let admin = viewer.intro.roles.contains("admin");
+
+  let granted = actions.dir_call(#{ path: "/token", form: #{
+    grant_type: "client_credentials", audience: "peak", scope: "leads:read",
+  } });
+  if granted == () || granted.status != 200 { return respond(503, #{ error: "dir_unavailable" }, no_store); }
+  let listed = ();
+  try {
+    listed = http.request(#{
+      method: "GET", url: `${app.peak_internal}/internal/leads`, ca_file: app.cluster_ca, timeout: 2,
+      headers: #{ authorization: `Bearer ${granted.json.access_token}` },
+    });
+  } catch {}
+  if listed == () || listed.status != 200 || listed.json?.lead_ids == () {
+    return respond(503, #{ error: "peak_unavailable" }, no_store);
+  }
+
+  let claims = #{};
+  for c in table("claim").list() { claims[c.lead_id] = c; }
+  let leads = listed.json.lead_ids.map(|id| rule4::peak_lead(id, claims[id], me, admin));
+  for e in table("event_lead").list() {
+    let shown = rule4::event_lead(e, me, admin);
+    if shown != () { leads.push(shown); }
+  }
+  respond(200, #{ leads: leads }, no_store)

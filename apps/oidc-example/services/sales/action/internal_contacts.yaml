@@ -1,0 +1,30 @@
+# POST /internal/contacts (internal): rule 4 for the viewer peak acts for (README.md). The token
+# must be exchanged at dir: active, scope contacts:read, act.client_id peak, a sub with a role in
+# sales. Peak leads only; ids with no claim are unclaimed; event leads never appear.
+kind: script
+body: |
+  import "rule4" as rule4;
+  let no_store = #{ "cache-control": "no-store" };
+  let caller = actions.bearer_auth(#{});
+  if caller.status != () {
+    let challenge = if caller.status == 401 { #{ "www-authenticate": "Bearer" } } else { #{} };
+    return respond(caller.status, #{ error: "invalid_token" }, no_store + challenge);
+  }
+  if !caller.scope.split(" ").contains("contacts:read") || caller.act?.client_id != "peak"
+      || caller.sub == () || caller.roles == () || caller.roles.is_empty() {
+    return respond(403, #{ error: "insufficient_scope" }, no_store);
+  }
+  let ids = args.lead_ids;
+  if type_of(ids) != "array" || ids.len() > 500 || ids.some(|id| type_of(id) != "string") {
+    return respond(422, #{ error: "invalid_body" }, no_store);
+  }
+  let admin = caller.roles.contains("admin");
+  let claims = #{};
+  for c in table("claim").list() { claims[c.lead_id] = c; }
+  let events = table("event_lead").list().map(|e| e.id);
+  let leads = ids.filter(|id| !events.contains(id)).map(|id| {
+    let lead = rule4::peak_lead(id, claims[id], caller.sub, admin);
+    lead.remove("source");      // peak asks about its own leads only
+    lead
+  });
+  respond(200, #{ leads: leads }, no_store)

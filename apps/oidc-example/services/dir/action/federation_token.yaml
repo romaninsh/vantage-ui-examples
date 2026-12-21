@@ -1,0 +1,75 @@
+# POST /federation/token (public): workload identity federation (README.md, DESIGN.md section
+# 11). The platform's OIDC token is the only credential. Only issuers named by an enabled rule
+# are ever contacted: the token is checked against each such rule, so a token from anywhere
+# else is refused without a fetch. Refusals are audited with the rule and the failing check,
+# never the token.
+kind: script
+rate_limit: { per_second: 2, burst: 120 }   # FEDERATION_RATE_LIMIT: 120 a minute per address
+body: |
+  if args.grant_type != "urn:ietf:params:oauth:grant-type:token-exchange" {
+    return respond(400, #{ error: "unsupported_grant_type" });
+  }
+  let now = now().unix;
+  let refuse = |error, rule, why| {
+    table("audit_event").insert(#{
+      at: now, actor: "federation", action: "federation_refused",
+      detail: to_json(#{ rule: rule ?? "", why: why }),
+    });
+    respond(400, #{ error: error })
+  };
+  if args.subject_token_type != "urn:ietf:params:oauth:token-type:jwt" || args.subject_token == () {
+    return refuse.call("invalid_grant", (), "subject_token_type");
+  }
+
+  // The rule whose issuer signed this token, and the token's verified claims.
+  let rule = ();
+  let claims = ();
+  for r in table("federation_rule").list() {
+    // `enabled` reads back as 0/1 (VAN-815).
+    if !(r.enabled == true || r.enabled == 1) { continue; }
+    let checked = session.check_id_token(args.subject_token, #{
+      issuer: r.issuer, audience: r.audience, ca_file: app.cluster_ca,
+    });
+    if checked != () { rule = r; claims = checked; break; }
+  }
+  if rule == () { return refuse.call("invalid_grant", (), "no enabled rule verifies the token"); }
+
+  if type_of(claims.iat) != "i64" || claims.iat < now - rule.max_age {
+    return refuse.call("invalid_grant", rule.id, "iat");
+  }
+  let wanted = parse_json(rule.claims);
+  for name in wanted.keys() {
+    let allowed = wanted[name];
+    let ok = if type_of(allowed) == "array" { allowed.contains(claims[name]) } else { claims[name] == allowed };
+    if claims[name] == () || !ok { return refuse.call("invalid_grant", rule.id, name); }
+  }
+  if type_of(claims.jti) != "string" || claims.jti == "" { return refuse.call("invalid_grant", rule.id, "jti"); }
+
+  let grants = table("client_grant").where("client_app", rule.app_id);
+  if grants.where("target_app", args.audience).first() == () {
+    return refuse.call("invalid_target", rule.id, "audience");
+  }
+  if grants.where("target_app", args.audience).where("scope", args.scope).first() == () {
+    return refuse.call("invalid_scope", rule.id, "scope");
+  }
+
+  // Single use: the check and the write of the jti are one transaction.
+  let seen_id = `${claims.iss} ${claims.jti}`;
+  let fresh = atomic {
+    let seen = table("federation_jti");
+    if seen.get(seen_id) != () { false } else {
+      seen.insert(#{ id: seen_id, issuer: claims.iss, jti: claims.jti, expires_at: claims.exp });
+      true
+    }
+  };
+  if !fresh { return refuse.call("invalid_grant", rule.id, "jti reused"); }
+
+  let value = random_string(43);
+  table("token").insert(#{
+    hash: hash_secret(value), kind: "access", client_id: rule.app_id, aud: args.audience,
+    scope: args.scope, rule: rule.id, issued_at: now, expires_at: now + 300,
+  });
+  respond(200, #{
+    access_token: value, token_type: "Bearer", expires_in: 300, scope: args.scope,
+    issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+  }, #{ "cache-control": "no-store" })

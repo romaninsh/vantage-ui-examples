@@ -86,13 +86,15 @@ CREATE TABLE token (
   act         TEXT REFERENCES app(id),      -- the acting app, for exchanged tokens
   scope       TEXT NOT NULL,
   parent      TEXT REFERENCES token(hash),  -- subject token of an exchange; revoking it revokes this
+  rule        TEXT REFERENCES federation_rule(id),  -- federated tokens: disabling the rule ends them
   sso_session TEXT REFERENCES sso_session(id),
   code_challenge TEXT,                      -- codes only (PKCE S256)
   redirect_uri   TEXT,                      -- codes only
   nonce          TEXT,                      -- codes only
   issued_at   INTEGER NOT NULL,
   expires_at  INTEGER NOT NULL,
-  used_at     INTEGER,                      -- codes and rotated refresh tokens: one use
+  used_at     INTEGER,                      -- codes and rotated refresh tokens: one use, claimed
+                                            -- by a check and write in one transaction
   revoked_at  INTEGER
 );
 

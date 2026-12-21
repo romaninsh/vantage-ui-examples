@@ -14,7 +14,8 @@ class Proxy(BaseHTTPRequestHandler):
     def do_CONNECT(self):
         host, port = self.path.rsplit(":", 1)
         try:
-            upstream = socket.create_connection((host, int(port)), timeout=5)
+            # Short: a stopped service must fail fast, as it does in the cluster (test_90).
+            upstream = socket.create_connection((host, int(port)), timeout=1)
         except OSError as e:
             self.send_error(502, str(e))
             return
@@ -61,4 +62,6 @@ class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 if __name__ == "__main__":
-    Server(("0.0.0.0", int(sys.argv[1])), Proxy).serve_forever()
+    # Bound to the dev network's address only (argv[2], a name), so nothing on the service's
+    # other networks reaches the proxy (test_80).
+    Server((socket.gethostbyname(sys.argv[2]), int(sys.argv[1])), Proxy).serve_forever()

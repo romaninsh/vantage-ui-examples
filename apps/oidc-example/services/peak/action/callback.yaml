@@ -1,0 +1,39 @@
+# GET /callback (public): dir's redirect (README.md). The attempt is used up whatever happens;
+# it counts only with the __Host-peak_login cookie of the browser that started it. The code is
+# redeemed at dir's internal /token as peak, and the ID token checked (iss, aud, nonce, keys).
+kind: script
+body: |
+  let now = now().unix;
+  let clear_login = #{ "__Host-peak_login": #{ max_age: 0 } };
+  let refuse = |status, error| respond(status, #{ error: error }, #{ cookies: clear_login });
+  let attempt = if args.state == () { () } else { table("login_attempt").get(args.state) };
+  if attempt == () { return refuse.call(400, "invalid_request"); }
+  table("login_attempt").delete(attempt.state);
+  let login = request.cookie("__Host-peak_login");
+  if login == () || hash_secret(login) != attempt.browser_binding || attempt.expires_at <= now {
+    return refuse.call(400, "invalid_request");
+  }
+  if args.error == "access_denied" { return refuse.call(403, "access_denied"); }
+  if args.error != () || args.code == () { return refuse.call(400, "invalid_request"); }
+
+  let redeemed = actions.dir_call(#{ path: "/token", form: #{
+    grant_type: "authorization_code", code: args.code,
+    redirect_uri: `${app.public_url}/callback`, code_verifier: attempt.code_verifier,
+  } });
+  if redeemed == () { return refuse.call(503, "temporarily_unavailable"); }
+  if redeemed.status != 200 || redeemed.json?.id_token == () { return refuse.call(400, "invalid_grant"); }
+  let claims = session.check_id_token(redeemed.json.id_token, #{
+    issuer: app.dir_issuer, audience: app.app_id, discovery: app.dir_metadata, ca_file: app.cluster_ca,
+  });
+  if claims == () || claims.nonce != attempt.nonce { return refuse.call(400, "invalid_grant"); }
+
+  let cookie = random_string(43);
+  table("session").insert(#{
+    id: hash_secret(cookie), access_token: redeemed.json.access_token,
+    refresh_token: redeemed.json.refresh_token, created_at: now,
+    idle_expires_at: now + parse_int(app.session_idle_seconds),
+  });
+  respond(302, (), #{
+    location: `${app.public_url}${attempt.return_to}`,
+    cookies: clear_login + #{ "__Host-peak_session": #{ value: cookie } },
+  })

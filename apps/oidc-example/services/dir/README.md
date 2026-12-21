@@ -86,8 +86,9 @@ stops working at once, everywhere), and maps `system:serviceaccount:<ns>:<sa>` t
 **Single use under concurrency.** A code, a refresh token and a federated `jti` are each
 claimed atomically: one write that succeeds only if nobody used it yet (a conditional update, or
 check and write in one transaction). Of several uses arriving at once, exactly one wins; the
-rest count as reuse, with the revocation that brings. Reading `used_at` and writing it in two
-steps lets two concurrent requests both win.
+rest count as reuse, with the revocation that brings. Reading a "used" flag and writing it in
+two steps lets two concurrent requests both win. dir reads and sets `used_at` inside one
+`atomic` block; of two such transactions the database lets one commit.
 | `POST /token` `client_credentials` | `audience`, `scope`. Only within `client_grant`. Opaque, 5 min, no `sub`. |
 | `POST /token` token exchange (RFC 8693) | `subject_token` (an access token **issued to this client**), `subject_token_type=urn:ietf:params:oauth:token-type:access_token`, `audience`, `scope`. Only within an enabled `delegation_grant`, only if the subject is still active, still holds a role in the client's app and holds one in the audience app. Returns an opaque token, 60 s, `sub=<person>`, `act={"client_id": "<actor>"}`, `parent` = the subject token. `issued_token_type=urn:ietf:params:oauth:token-type:access_token`. Refusals: `invalid_grant` or `unauthorized_client`, recorded. |
 | `POST /introspect` (RFC 7662) | `token`. The caller must be the token's audience; otherwise `{"active": false}`. Only access tokens are introspectable: a refresh token or an authorization code is `{"active": false}`. Active tokens return `active`, `sub`, `name` (with `sub`), `client_id`, `aud`, `scope`, `exp`, `act` (exchanged tokens), and `roles`: the subject's roles **in the caller's app, computed now**. Inactive: expired, revoked, a person switched off, a parent or SSO session ended, a disabled delegation grant or federation rule. |

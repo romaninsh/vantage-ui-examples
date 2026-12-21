@@ -1,0 +1,3 @@
+# GET /signed-out (public): where dir sends the browser after logout.
+kind: script
+body: "#{ signed_out: true }"

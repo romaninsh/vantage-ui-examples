@@ -5,6 +5,7 @@
 CREATE TABLE claim (
   lead_id    TEXT PRIMARY KEY,              -- a peak lead id
   claimed_by TEXT NOT NULL,                 -- dir person id (`sub`)
+  claimed_by_name TEXT NOT NULL,            -- their name in dir when they claimed it (for the admin)
   name       TEXT NOT NULL,
   phone      TEXT,
   email      TEXT,
@@ -16,6 +17,7 @@ CREATE TABLE claim (
 CREATE TABLE event_lead (
   id         TEXT PRIMARY KEY,
   created_by TEXT NOT NULL,                 -- dir person id
+  created_by_name TEXT NOT NULL,            -- their name in dir when they created it
   event      TEXT NOT NULL,
   name       TEXT NOT NULL,
   phone      TEXT,

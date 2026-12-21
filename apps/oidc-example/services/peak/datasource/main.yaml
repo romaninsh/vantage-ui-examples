@@ -1,0 +1,3 @@
+type: sqlite
+description: peak's own database (seeds/peak)
+url: sqlite:${DB}

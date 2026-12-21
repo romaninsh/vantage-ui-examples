@@ -1,0 +1,41 @@
+# GET /api/leads (public): peak's leads, each with what sales lets this viewer see of it
+# (README.md, rule 6). The sales part comes through a token exchanged at dir for the viewer;
+# dir refusing it gives "unavailable", sales failing gives "error". Nothing from sales is kept.
+kind: script
+body: |
+  let no_store = #{ "cache-control": "no-store" };
+  let viewer = actions.session_auth(#{});
+  if viewer.status != () { return respond(viewer.status, #{ error: "unauthorized" }, no_store); }
+  let leads = table("lead").list().map(|l| #{
+    id: l.id, visits: l.visits, pages: l.pages, first_seen: l.first_seen, sales: (),
+  });
+
+  let exchanged = actions.dir_call(#{ path: "/token", form: #{
+    grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+    subject_token: viewer.session.access_token,
+    subject_token_type: "urn:ietf:params:oauth:token-type:access_token",
+    audience: "sales", scope: "contacts:read",
+  } });
+  if exchanged == () || exchanged.status != 200 || exchanged.json?.access_token == () {
+    return respond(200, #{ leads: leads, sales_view: "unavailable" }, no_store);
+  }
+  let contacts = ();
+  try {
+    contacts = http.request(#{
+      method: "POST", url: `${app.sales_internal}/internal/contacts`, ca_file: app.cluster_ca, timeout: 2,
+      headers: #{ authorization: `Bearer ${exchanged.json.access_token}` },
+      json: #{ lead_ids: leads.map(|l| l.id) },
+    });
+  } catch {}
+  if contacts == () || contacts.status != 200 || contacts.json?.leads == () {
+    return respond(200, #{ leads: leads, sales_view: "error" }, no_store);
+  }
+  let by_id = #{};
+  for c in contacts.json.leads {
+    let shown = c;
+    shown.remove("id");
+    shown.remove("source");
+    by_id[c.id] = shown;
+  }
+  let leads = leads.map(|l| l + #{ sales: by_id[l.id] ?? #{ status: "unclaimed" } });
+  respond(200, #{ leads: leads, sales_view: "available" }, no_store)

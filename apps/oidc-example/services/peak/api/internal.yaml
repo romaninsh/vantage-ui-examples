@@ -1,0 +1,9 @@
+# The internal port, for sales: bearer tokens only. Plain http on loopback; the peak-tls sidecar
+# serves it on INTERNAL_BIND with the cluster CA's certificate.
+kind: rest
+path: /
+routes:
+  GET /internal/leads: internal_leads
+actions: [internal_leads]
+auth:
+  compose: none                        # a dir bearer token, introspected

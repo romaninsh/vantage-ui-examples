@@ -25,6 +25,12 @@ x-hardened: &hardened
   user: "65532:65532"
   tmpfs: [/tmp]
 
+# Docker's resolver takes 5 s to give up on a stopped container's name on an internal network;
+# in the cluster a Service name still resolves and the connection is refused at once. One
+# second keeps "dir is down" a fast 503 (test_90). Set on the services that own a network stack.
+x-dns: &dns
+  dns_opt: ["timeout:1", "attempts:1"]
+
 # A network probe shares one service's network stack (`network_mode: service:<name>`), so it
 # reaches exactly what that service reaches. The tests `docker exec` curl in it.
 x-probe: &probe
@@ -103,7 +109,7 @@ services:
 
   # ---- namespace dir -------------------------------------------------------------------------------
   dir:
-    <<: *hardened
+    <<: [*hardened, *dns]
     build: services/dir
     environment:
       ISSUER: https://dir.localtest.me
@@ -135,7 +141,7 @@ services:
 
   # ---- namespace peak ------------------------------------------------------------------------------
   peak:
-    <<: *hardened
+    <<: [*hardened, *dns]
     build: services/peak
     environment:
       APP_ID: peak
@@ -166,7 +172,7 @@ services:
 
   # ---- namespace sales -----------------------------------------------------------------------------
   sales:
-    <<: *hardened
+    <<: [*hardened, *dns]
     build: services/sales
     environment:
       APP_ID: sales

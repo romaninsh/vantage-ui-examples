@@ -1,0 +1,7 @@
+# POST /_test/sessions/idle (hooks): move every session's last use `seconds` into the past.
+kind: script
+body: |
+  for s in table("session").list() {
+    table("session").patch(s.id, #{ idle_expires_at: s.idle_expires_at - args.seconds });
+  }
+  respond(204)

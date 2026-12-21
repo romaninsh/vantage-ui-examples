@@ -1,0 +1,17 @@
+# The public port, behind the ingress: sign-in, the viewer's API, and the ingestor's POST /add.
+kind: rest
+path: /
+routes:
+  GET /healthz: healthz
+  GET /login: login
+  GET /callback: callback
+  POST /logout: logout
+  GET /signed-out: signed_out
+  GET /api/me: me
+  GET /api/leads: leads
+  POST /add: add
+actions: [healthz, login, callback, logout, signed_out, me, leads, add]
+cookies: [__Host-peak_login, __Host-peak_session]
+client_headers: [origin]               # the CSRF check of POST /logout
+auth:
+  compose: none                        # peak's own session cookie, or a dir bearer token on /add

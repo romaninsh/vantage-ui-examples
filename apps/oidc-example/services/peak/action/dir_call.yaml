@@ -1,0 +1,17 @@
+# A POST to dir's internal port as peak: `args.form` plus peak's client assertion, the projected
+# token read from SA_TOKEN_FILE on this call. Answers http.request's #{ status, json, text },
+# or () when dir didn't answer. Called by the other actions; not routed.
+kind: script
+body: |
+  let answer = ();
+  try {
+    answer = http.request(#{
+      method: "POST", url: `${app.dir_internal}${args.path}`, ca_file: app.cluster_ca, timeout: 2,
+      form: args.form + #{
+        client_id: app.app_id,
+        client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+      },
+      form_files: #{ client_assertion: app.sa_token_file },
+    });
+  } catch {}
+  answer

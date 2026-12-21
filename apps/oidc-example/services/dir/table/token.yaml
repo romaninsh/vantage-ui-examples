@@ -10,6 +10,7 @@ columns:
   act: { type: string }
   scope: { type: string }
   parent: { type: string }
+  rule: { type: string }
   sso_session: { type: string }
   code_challenge: { type: string }
   redirect_uri: { type: string }

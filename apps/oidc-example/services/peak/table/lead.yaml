@@ -1,0 +1,8 @@
+# An anonymous lead: an id and traffic counts, never a name or a contact (rule 2).
+datasource: main
+title: Lead
+columns:
+  id: { type: string, flags: [id, title] }
+  first_seen: { type: int }
+  visits: { type: int }
+  pages: { type: int }

@@ -1,0 +1,5 @@
+# DELETE /_test/leads/{id} (hooks): delete a lead.
+kind: script
+body: |
+  table("lead").delete(args.id);
+  respond(204)

@@ -1,0 +1,13 @@
+# sales: who the leads are, a confidential OIDC client of dir with a backend-for-frontend session
+# (README.md, docs/DESIGN.md D2). Read-only in this example.
+home: claim
+variables:
+  app_id: { type: string, default: "${profile.app_id}" }             # APP_ID: sales's client id at dir
+  public_url: { type: string, default: "${profile.public_url}" }     # PUBLIC_URL
+  session_idle_seconds: { type: string, default: "${profile.session_idle_seconds}" }   # SESSION_IDLE_SECONDS
+  dir_issuer: { type: string, default: "${profile.dir_issuer}" }     # DIR_ISSUER: what `iss` must say
+  dir_metadata: { type: string, default: "${profile.dir_metadata}" } # DIR_METADATA: discovery on dir's internal port
+  dir_internal: { type: string, default: "${profile.dir_internal}" } # DIR_INTERNAL: /token, /introspect, /revoke
+  peak_internal: { type: string, default: "${profile.peak_internal}" }     # PEAK_INTERNAL
+  sa_token_file: { type: string, default: "${profile.sa_token_file}" }     # SA_TOKEN_FILE: the projected token, read on every call
+  cluster_ca: { type: string, default: "${profile.cluster_ca}" }     # CLUSTER_CA: a PEM file

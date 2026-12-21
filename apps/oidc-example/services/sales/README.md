@@ -34,4 +34,4 @@ A claim on an id peak no longer lists isn't shown. Peak down → 503 (no stale l
 
 | Endpoint | Behaviour |
 |---|---|
-| `POST /internal/contacts` | `Authorization: Bearer <exchanged token>`, body `{"lead_ids": [...]}` (at most 500). Introspected at dir: must be active, `aud=sales`, scope `contacts:read`, `act.client_id=peak`, with a `sub` holding a role in sales. Returns `{"leads": [...]}` with rule 4 applied **for `sub`**, using the peak-lead rows of the table above; ids it has no claim for are `unclaimed`; event leads never appear. A token without `act` (client credentials, or a user's own sales token) gets 403. |
+| `POST /internal/contacts` | `Authorization: Bearer <exchanged token>`, body `{"lead_ids": [...]}` (at most 500). Introspected at dir: must be active, `aud=sales`, scope `contacts:read`, `act.client_id=peak`, with a `sub` holding a role in sales. Returns `{"leads": [...]}` with rule 4 applied **for `sub`**, using the peak-lead rows of the table above without `source`; ids it has no claim for are `unclaimed`; event leads never appear, even when named. A token without `act` (client credentials, or a user's own sales token) gets 403. |

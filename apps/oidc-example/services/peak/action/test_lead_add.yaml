@@ -1,0 +1,5 @@
+# POST /_test/leads (hooks): insert a lead.
+kind: script
+body: |
+  table("lead").insert(#{ id: args.id, first_seen: now().unix, visits: args.visits, pages: args.pages });
+  respond(201, #{ id: args.id })

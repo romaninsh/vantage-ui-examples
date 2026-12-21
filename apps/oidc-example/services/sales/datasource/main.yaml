@@ -1,0 +1,3 @@
+type: sqlite
+description: sales's own database (seeds/sales)
+url: sqlite:${DB}

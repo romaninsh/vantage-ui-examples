@@ -3,6 +3,7 @@
 # now; nothing here is cached, so a change in dir shows on the next request (DESIGN.md D3).
 kind: script
 body: |
+  import "signin" as signin;
   let client = actions.client_auth(args);
   if client == () { return respond(401, #{ error: "invalid_client" }); }
   let no_store = #{ "cache-control": "no-store" };
@@ -13,14 +14,20 @@ body: |
       || token.revoked_at != () || token.expires_at <= now {
     return inactive;
   }
-  // Ended upstream: the code or token it came from, the SSO session, the person.
-  if token.parent != () {
-    let parent = table("token").get(token.parent);
-    if parent == () || parent.revoked_at != () { return inactive; }
+  // Ended upstream: the code or token it came from, the SSO session, the delegation grant, the
+  // person.
+  if !signin::alive(#{ token: table("token"), sso_session: table("sso_session") }, token, now) {
+    return inactive;
   }
-  if token.sso_session != () {
-    let sso = table("sso_session").get(token.sso_session);
-    if sso == () || sso.ended_at != () { return inactive; }
+  if token.rule != () {
+    let rule = table("federation_rule").get(token.rule);
+    if rule == () || !(rule.enabled == true || rule.enabled == 1) { return inactive; }
+  }
+  if token.act != () {
+    let grant = table("delegation_grant").where("actor_app", token.act)
+                  .where("target_app", token.aud).where("scope", token.scope).first();
+    // `enabled` reads back as 0/1 (VAN-815).
+    if grant == () || !(grant.enabled == true || grant.enabled == 1) { return inactive; }
   }
   let answer = #{
     active: true, client_id: token.client_id, aud: token.aud, scope: token.scope,
@@ -31,6 +38,7 @@ body: |
     // `active` reads back as 0/1 (VAN-815).
     if person == () || !(person.active == true || person.active == 1) { return inactive; }
     answer.sub = token.sub;
+    answer.name = person.name;
     answer.roles = table("role").where("person_id", token.sub).where("app_id", client.id)
                                 .list().map(|r| r.role);
   }

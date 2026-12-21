@@ -1,0 +1,23 @@
+# GET /login (public): to dir's /authorize with state, nonce and PKCE, bound to this browser by
+# the __Host-sales_login cookie (README.md). `return_to` must be a local path.
+kind: script
+body: |
+  let return_to = args.return_to ?? "/";
+  if !return_to.starts_with("/") || return_to.starts_with("//") || return_to.contains("\\") {
+    return respond(400, #{ error: "invalid_request", error_description: "return_to must be a local path" });
+  }
+  let binding = random_string(43);
+  let attempt = #{
+    state: random_string(32), browser_binding: hash_secret(binding), nonce: random_string(32),
+    code_verifier: random_string(64), return_to: return_to, expires_at: now().unix + 600,
+  };
+  table("login_attempt").insert(attempt);
+  let location = `${app.dir_issuer}/authorize?` + url_query(#{
+    response_type: "code", client_id: app.app_id, redirect_uri: `${app.public_url}/callback`,
+    scope: "openid", state: attempt.state, nonce: attempt.nonce,
+    code_challenge: pkce_s256(attempt.code_verifier), code_challenge_method: "S256",
+  });
+  respond(302, (), #{
+    location: location,
+    cookies: #{ "__Host-sales_login": #{ value: binding, max_age: 600 } },
+  })

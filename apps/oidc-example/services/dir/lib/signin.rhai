@@ -15,6 +15,20 @@ fn sso_of(t, cookie, now) {
   sso
 }
 
+// What a token hangs off is still live: the code or token it came from (`parent`), and the SSO
+// session it was issued under. `t` needs `token` and `sso_session`.
+fn alive(t, token, now) {
+  if token.parent != () {
+    let parent = t.token.get(token.parent);
+    if parent == () || parent.revoked_at != () { return false; }
+  }
+  if token.sso_session != () {
+    let sso = t.sso_session.get(token.sso_session);
+    if sso == () || sso.ended_at != () { return false; }
+  }
+  true
+}
+
 // Rule 1: the person is active and holds a role in the client's app.
 fn admitted(t, person_id, client_id) {
   let person = t.person.get(person_id);

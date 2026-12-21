@@ -1,0 +1,20 @@
+# POST /add (public): the lead ingestor (README.md, DESIGN.md D7). A bearer token only, never
+# the session cookie: active, scope leads:add, no sub, no act. Answers "added" and, in this
+# example, stores nothing.
+kind: script
+body: |
+  let caller = actions.bearer_auth(#{});
+  if caller.status != () {
+    let headers = if caller.status == 401 { #{ "www-authenticate": "Bearer" } } else { #{} };
+    return respond(caller.status, #{ error: "invalid_token" }, headers);
+  }
+  if !caller.scope.split(" ").contains("leads:add") || caller.sub != () || caller.act != () {
+    return respond(403, #{ error: "insufficient_scope" });
+  }
+  let ref = args.external_ref;
+  if type_of(ref) != "string" || ref.len() < 1 || ref.len() > 128
+      || type_of(args.visits) != "i64" || args.visits < 1
+      || type_of(args.pages) != "i64" || args.pages < 1 {
+    return respond(422, #{ error: "invalid_body" });
+  }
+  respond(202, #{ status: "added" })

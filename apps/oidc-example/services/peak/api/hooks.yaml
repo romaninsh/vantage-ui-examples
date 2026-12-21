@@ -1,0 +1,10 @@
+# Test hooks, served only where TEST_BIND is set (the harness). Never in a real deployment.
+kind: rest
+path: /
+routes:
+  POST /_test/leads: test_lead_add
+  DELETE /_test/leads/{id}: test_lead_remove
+  POST /_test/sessions/idle: test_sessions_idle
+actions: [test_lead_add, test_lead_remove, test_sessions_idle]
+auth:
+  compose: none

@@ -1,0 +1,14 @@
+# GET /internal/leads (internal): peak's lead ids, for sales's client-credentials token only:
+# active, client_id sales, scope leads:read, no sub, no act (README.md).
+kind: script
+body: |
+  let caller = actions.bearer_auth(#{});
+  if caller.status != () {
+    let challenge = if caller.status == 401 { #{ "www-authenticate": "Bearer" } } else { #{} };
+    return respond(caller.status, #{ error: "invalid_token" }, challenge);
+  }
+  if caller.client_id != "sales" || !caller.scope.split(" ").contains("leads:read")
+      || caller.sub != () || caller.act != () {
+    return respond(403, #{ error: "insufficient_scope" });
+  }
+  respond(200, #{ lead_ids: table("lead").list().map(|l| l.id) }, #{ "cache-control": "no-store" })

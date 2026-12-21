@@ -1,0 +1,12 @@
+# A lead a salesperson created directly, with no peak id; seen only by its creator and the admin.
+datasource: main
+title: Event lead
+columns:
+  id: { type: string, flags: [id] }
+  created_by: { type: string }
+  created_by_name: { type: string }
+  event: { type: string }
+  name: { type: string, flags: [title] }
+  phone: { type: string }
+  email: { type: string }
+  created_at: { type: int }

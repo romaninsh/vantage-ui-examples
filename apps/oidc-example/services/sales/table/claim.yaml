@@ -1,0 +1,11 @@
+# Who a peak lead is, recorded by the salesperson who claimed it (rule 3).
+datasource: main
+title: Claim
+columns:
+  lead_id: { type: string, flags: [id] }
+  claimed_by: { type: string }
+  claimed_by_name: { type: string }
+  name: { type: string, flags: [title] }
+  phone: { type: string }
+  email: { type: string }
+  claimed_at: { type: int }

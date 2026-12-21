@@ -1,0 +1,10 @@
+# The backend-for-frontend session; the __Host-sales_session cookie holds a random value, `id`
+# its hash. dir's tokens stay here and the access token is introspected on every request.
+datasource: main
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  access_token: { type: string }
+  refresh_token: { type: string }
+  created_at: { type: int }
+  idle_expires_at: { type: int }

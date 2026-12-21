@@ -1,0 +1,16 @@
+# The public port, behind the ingress: sign-in and the viewer's API.
+kind: rest
+path: /
+routes:
+  GET /healthz: healthz
+  GET /login: login
+  GET /callback: callback
+  POST /logout: logout
+  GET /signed-out: signed_out
+  GET /api/me: me
+  GET /api/leads: leads
+actions: [healthz, login, callback, logout, signed_out, me, leads]
+cookies: [__Host-sales_login, __Host-sales_session]
+client_headers: [origin]               # the CSRF check of POST /logout
+auth:
+  compose: none                        # sales's own session cookie

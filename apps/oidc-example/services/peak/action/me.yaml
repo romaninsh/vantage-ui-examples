@@ -1,0 +1,7 @@
+# GET /api/me (public): the viewer, from introspection.
+kind: script
+body: |
+  let no_store = #{ "cache-control": "no-store" };
+  let viewer = actions.session_auth(#{});
+  if viewer.status != () { return respond(viewer.status, #{ error: "unauthorized" }, no_store); }
+  respond(200, #{ sub: viewer.intro.sub, name: viewer.intro.name, roles: viewer.intro.roles }, no_store)

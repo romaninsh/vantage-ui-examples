@@ -1,4 +1,5 @@
-# POST /token (internal): client credentials and the authorization code grant. The calling app
+# POST /token (internal): client credentials, the authorization code and refresh grants, and
+# token exchange. The calling app
 # authenticates with its workload token (action/client_auth.yaml).
 kind: script
 body: |
@@ -24,19 +25,32 @@ body: |
   if args.grant_type == "authorization_code" {
     // Single-use, 60 s, bound to the client, its redirect_uri and its PKCE challenge. A code
     // redeemed again revokes everything issued from it (RFC 6749 section 4.1.2).
+    // Any attempt spends the code: the check and the write of `used_at` are one transaction, so
+    // of several at once exactly one wins. A loser revokes the code, and with it (introspection
+    // checks the parent) everything the winner issues, even what isn't written yet.
+    import "signin" as signin;
     let bad = respond(400, #{ error: "invalid_grant" });
     let code = if args.code == () { () } else { table("token").get(hash_secret(args.code)) };
     if code == () || code.kind != "code" { return bad; }
-    if code.used_at != () {
+    let claimed = atomic {
+      let tokens = table("token");
+      if tokens.get(code.hash).used_at != () { false } else {
+        tokens.patch(code.hash, #{ used_at: now });
+        true
+      }
+    };
+    if !claimed {
+      table("token").patch(code.hash, #{ revoked_at: now });
       for issued in table("token").where("parent", code.hash).list() {
         table("token").patch(issued.hash, #{ revoked_at: now });
       }
       return bad;
     }
-    table("token").patch(code.hash, #{ used_at: now });
+    let t = #{ person: table("person"), role: table("role") };
     if code.expires_at <= now || code.revoked_at != () || code.client_id != client.id
         || args.redirect_uri != code.redirect_uri || args.code_verifier == ()
-        || pkce_s256(args.code_verifier) != code.code_challenge {
+        || pkce_s256(args.code_verifier) != code.code_challenge
+        || !signin::admitted(t, code.sub, client.id) {
       return bad;
     }
     let access = random_string(43);
@@ -57,25 +71,37 @@ body: |
     return respond(200, issued, #{ "cache-control": "no-store" });
   }
   if args.grant_type == "refresh_token" {
-    // Rotates: the old refresh token is spent, and spending it again revokes the whole family
-    // (every token from the same code). Rule 1 is checked again.
+    // Rotates: the old refresh token is spent (claimed as a code is), and spending it again
+    // revokes the whole family: every token from the same code, through the code itself.
+    // Rule 1 is checked again.
     import "signin" as signin;
     let bad = respond(400, #{ error: "invalid_grant" });
     let tokens = table("token");
     let old = if args.refresh_token == () { () } else { tokens.get(hash_secret(args.refresh_token)) };
     if old == () || old.kind != "refresh" || old.client_id != client.id { return bad; }
-    if old.used_at != () {
+    // Read before the claim: concurrent losers revoke the code, and the winner still answers.
+    let code = tokens.get(old.parent);
+    let claimed = atomic {
+      let held = table("token");
+      if held.get(old.hash).used_at != () { false } else {
+        held.patch(old.hash, #{ used_at: now });
+        true
+      }
+    };
+    if !claimed {
+      tokens.patch(old.parent, #{ revoked_at: now });
       for t in tokens.where("parent", old.parent).list() {
         if t.revoked_at == () { tokens.patch(t.hash, #{ revoked_at: now }); }
       }
       return bad;
     }
-    if old.revoked_at != () || old.expires_at <= now { return bad; }
+    if old.revoked_at != () || old.expires_at <= now || code == () || code.revoked_at != () {
+      return bad;
+    }
     let sso = if old.sso_session == () { () } else { table("sso_session").get(old.sso_session) };
     if sso == () || sso.ended_at != () { return bad; }
     let t = #{ person: table("person"), role: table("role") };
     if !signin::admitted(t, old.sub, client.id) { return bad; }
-    tokens.patch(old.hash, #{ used_at: now });
     let access = random_string(43);
     let refresh = random_string(43);
     let family = #{
@@ -87,6 +113,50 @@ body: |
     let issued = #{
       access_token: access, token_type: "Bearer", expires_in: 900, refresh_token: refresh,
       scope: old.scope,
+    };
+    return respond(200, issued, #{ "cache-control": "no-store" });
+  }
+  if args.grant_type == "urn:ietf:params:oauth:grant-type:token-exchange" {
+    // RFC 8693, on behalf of a viewer (DESIGN.md D6): only within an enabled delegation grant,
+    // only for a live access token dir issued to this client, and only while the viewer holds a
+    // role in both apps. 60 s; `parent` is the subject, so it dies with it. Refusals are audited.
+    import "signin" as signin;
+    let refuse = |error, why| {
+      table("audit_event").insert(#{
+        at: now, actor: client.id, action: "exchange_refused",
+        detail: to_json(#{ audience: args.audience ?? "", scope: args.scope ?? "", why: why }),
+      });
+      respond(400, #{ error: error })
+    };
+    let grants = table("delegation_grant").where("actor_app", client.id);
+    if grants.first() == () { return refuse.call("unauthorized_client", "no delegation grant"); }
+    let toward = grants.where("target_app", args.audience);
+    if toward.first() == () { return refuse.call("invalid_target", "no grant toward the audience"); }
+    let grant = toward.where("scope", args.scope).first();
+    if grant == () { return refuse.call("invalid_scope", "scope outside the grant"); }
+    // `enabled` reads back as 0/1 (VAN-815).
+    if !(grant.enabled == true || grant.enabled == 1) { return refuse.call("unauthorized_client", "grant disabled"); }
+
+    let s = if args.subject_token == () { () } else { table("token").get(hash_secret(args.subject_token)) };
+    if s == () || args.subject_token_type != "urn:ietf:params:oauth:token-type:access_token"
+        || s.kind != "access" || s.client_id != client.id || s.act != () || s.sub == ()
+        || s.revoked_at != () || s.expires_at <= now
+        || !signin::alive(#{ token: table("token"), sso_session: table("sso_session") }, s, now) {
+      return refuse.call("invalid_grant", "subject token");
+    }
+    let t = #{ person: table("person"), role: table("role") };
+    if !signin::admitted(t, s.sub, client.id) || !signin::admitted(t, s.sub, args.audience) {
+      return refuse.call("invalid_grant", "rule 1");
+    }
+    let value = random_string(43);
+    table("token").insert(#{
+      hash: hash_secret(value), kind: "access", sub: s.sub, client_id: client.id,
+      aud: args.audience, act: client.id, scope: args.scope, parent: s.hash,
+      sso_session: s.sso_session, issued_at: now, expires_at: now + 60,
+    });
+    let issued = #{
+      access_token: value, token_type: "Bearer", expires_in: 60, scope: args.scope,
+      issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
     };
     return respond(200, issued, #{ "cache-control": "no-store" });
   }

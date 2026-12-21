@@ -1,0 +1,11 @@
+# A dir bearer token on the request, introspected at dir as sales. Answers dir's introspection
+# of an active token, or #{ status } (401 missing or inactive, 503 dir down). Each caller
+# checks the token's client, scope, sub and act itself. Not routed.
+kind: script
+body: |
+  let token = request.bearer;
+  if token == () { return #{ status: 401 }; }
+  let intro = actions.dir_call(#{ path: "/introspect", form: #{ token: token } });
+  if intro == () || intro.status != 200 { return #{ status: 503 }; }
+  if intro.json.active != true { return #{ status: 401 }; }
+  intro.json

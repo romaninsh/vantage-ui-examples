@@ -1,0 +1,19 @@
+# POST /logout (public): needs sales's Origin. Revokes the session's refresh token at dir,
+# deletes the session, and sends the browser to dir's end-session endpoint to confirm there.
+# Never an id_token_hint: no token goes through the browser.
+kind: script
+body: |
+  if request.header("origin") != app.public_url { return respond(403, #{ error: "forbidden" }); }
+  let cookie = request.cookie("__Host-sales_session");
+  let s = if cookie == () { () } else { table("session").get(hash_secret(cookie)) };
+  if s != () {
+    actions.dir_call(#{ path: "/revoke", form: #{ token: s.refresh_token } });
+    table("session").delete(s.id);
+  }
+  respond(303, (), #{
+    location: `${app.dir_issuer}/logout?` + url_query(#{
+      client_id: app.app_id, post_logout_redirect_uri: `${app.public_url}/signed-out`,
+      state: random_string(32),
+    }),
+    cookies: #{ "__Host-sales_session": #{ max_age: 0 } },
+  })

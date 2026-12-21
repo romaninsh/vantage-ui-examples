@@ -1,0 +1,23 @@
+# The viewer behind an /api/* request (README.md): the __Host-sales_session session, unused for
+# less than SESSION_IDLE_SECONDS, whose access token dir says is active now, with a role in
+# sales. Answers #{ session, intro } (intro: dir's introspection) or #{ status } (401, 403, 503)
+# for the caller to send. Not routed.
+kind: script
+body: |
+  let now = now().unix;
+  let cookie = request.cookie("__Host-sales_session");
+  let s = if cookie == () { () } else { table("session").get(hash_secret(cookie)) };
+  if s == () { return #{ status: 401 }; }
+  if s.idle_expires_at <= now {
+    table("session").delete(s.id);
+    return #{ status: 401 };
+  }
+  let intro = actions.dir_call(#{ path: "/introspect", form: #{ token: s.access_token } });
+  if intro == () || intro.status != 200 { return #{ status: 503 }; }
+  if intro.json.active != true {
+    table("session").delete(s.id);
+    return #{ status: 401 };
+  }
+  if intro.json.roles == () || intro.json.roles.is_empty() { return #{ status: 403 }; }
+  table("session").patch(s.id, #{ idle_expires_at: now + parse_int(app.session_idle_seconds) });
+  #{ session: s, intro: intro.json }

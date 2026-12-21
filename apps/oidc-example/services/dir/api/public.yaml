@@ -15,8 +15,9 @@ routes:
   DELETE /admin/roles/{person}/{app}: role_remove
   PUT /admin/delegation-grants/{id}: grant_switch
   PUT /admin/federation-rules/{id}: rule_switch
+  POST /federation/token: federation_token
 actions: [discovery, jwks, healthz, authorize, callback, logout_start, logout, admin_people,
-  person_switch, role_set, role_remove, grant_switch, rule_switch]
+  person_switch, role_set, role_remove, grant_switch, rule_switch, federation_token]
 cookies: [__Host-dir_login, __Host-dir_sso]
 client_headers: [origin]               # the CSRF checks of POST /logout and the admin changes
 auth:

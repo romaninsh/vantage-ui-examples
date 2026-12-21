@@ -1,0 +1,8 @@
+# A federated token's `jti`, kept until the token expires: each is accepted once.
+datasource: main
+title: Federation jti
+columns:
+  id: { type: string, flags: [id] }      # '<issuer> <jti>'
+  issuer: { type: string }
+  jti: { type: string }
+  expires_at: { type: int }

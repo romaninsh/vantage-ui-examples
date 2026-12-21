@@ -1,0 +1,11 @@
+# A sign-in between /login and /callback, bound to the browser by the hash of its
+# __Host-sales_login cookie.
+datasource: main
+title: Login attempt
+columns:
+  state: { type: string, flags: [id] }
+  browser_binding: { type: string }
+  nonce: { type: string }
+  code_verifier: { type: string }
+  return_to: { type: string }
+  expires_at: { type: int }

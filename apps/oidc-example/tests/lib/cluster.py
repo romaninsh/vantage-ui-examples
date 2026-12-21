@@ -47,25 +47,21 @@ def unreachable_by_address(probe: str, service: str, port: int) -> bool:
     return all(_curl(probe, f"https://{ip}:{port}/") in (7, 28) for ip in ips)
 
 
-def _probe_of(service: str):
-    try:
-        return container(f"probe-{service}")
-    except docker.errors.NotFound:
-        return None
-
-
 @contextmanager
 def stopped(service: str, health: str | None = None):
     """Stop a service for the length of the block, then start it and wait until it's healthy.
-    Its probe shares its network stack, so it is restarted too."""
+    Everything sharing its network stack (its TLS sidecar, its probe, a dev egress proxy) is
+    restarted too: a restarted container gets a new one, and theirs would be left without."""
     c = container(service)
     c.stop(timeout=2)
     try:
         yield
     finally:
         c.start()
-        if probe := _probe_of(service):
-            probe.restart(timeout=1)
+        sharing = _docker.containers.list(filters={"label": f"com.docker.compose.project={env.PROJECT}"})
+        for other in sharing:
+            if other.attrs["HostConfig"]["NetworkMode"] == f"container:{c.id}":
+                other.restart(timeout=1)
         if health:
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
