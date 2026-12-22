@@ -50,7 +50,7 @@ def unreachable_by_address(probe: str, service: str, port: int) -> bool:
 @contextmanager
 def stopped(service: str, health: str | None = None):
     """Stop a service for the length of the block, then start it and wait until it's healthy.
-    Everything sharing its network stack (its TLS sidecar, its probe, a dev egress proxy) is
+    Everything sharing its network stack (its probe, a dev egress proxy) is
     restarted too: a restarted container gets a new one, and theirs would be left without."""
     c = container(service)
     c.stop(timeout=2)

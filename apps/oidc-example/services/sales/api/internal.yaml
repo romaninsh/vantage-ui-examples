@@ -1,5 +1,5 @@
-# The internal port, for peak: bearer tokens only. Plain http on loopback; the sales-tls sidecar
-# serves it on INTERNAL_BIND with the cluster CA's certificate.
+# The internal port, for peak: bearer tokens only. Served over TLS on INTERNAL_BIND with the
+# cluster CA's certificate (`--tls`).
 kind: rest
 path: /
 routes:

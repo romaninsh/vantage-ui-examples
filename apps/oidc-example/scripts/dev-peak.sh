@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Dev only: peak on the host, with the environment compose.yaml gives the container. Its
 # container (compose.dev.yaml) forwards the public listener to :18081, the internal one
-# (behind the peak-tls sidecar) to :18444 and the test hooks to :18082; peak's own outbound
+# (TLS, served here) to :18444 and the test hooks to :18082; peak's own outbound
 # calls (dir and sales internal ports) go through peak-egress.
 #   VANTAGE_SERVER=~/Work/vantage-server/target/debug/vantage-server ./scripts/dev-peak.sh
 set -eu
@@ -18,6 +18,7 @@ export CLUSTER_CA="$PWD/.pki/peak/ca.crt"
 export HTTPS_PROXY=http://127.0.0.1:13129 HTTP_PROXY=http://127.0.0.1:13129 NO_PROXY=127.0.0.1,localhost
 export VANTAGE_PROJECT="$PWD/services/peak" VANTAGE_PROFILE=compose
 export VANTAGE_API=public=127.0.0.1:18081,internal=127.0.0.1:18444,hooks=127.0.0.1:18082
+export VANTAGE_TLS="internal=$PWD/.pki/peak/peak.crt:$PWD/.pki/peak/peak.key"
 # Stop it with `kill "$(cat .dev/peak.pid)"`, never by port (see dev-dir.sh).
 mkdir -p .dev
 echo $$ > .dev/peak.pid

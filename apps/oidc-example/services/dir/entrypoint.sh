@@ -1,8 +1,6 @@
 #!/bin/sh
-# PUBLIC_BIND is host:port on the one network that listener serves (compose.yaml);
-# vantage-server takes an address, so resolve the name first.
+# Each listener binds the address its name resolves to on the one network it serves
+# (compose.yaml); the internal one is TLS with the certificate cert-manager renews in place.
 set -eu
-host=${PUBLIC_BIND%:*}
-port=${PUBLIC_BIND##*:}
-addr=$(getent hosts "$host" | awk '{print $1; exit}')
-exec vantage-server --host "$addr" --port "$port" "$@"
+exec vantage-server --api "public=$PUBLIC_BIND,internal=$INTERNAL_BIND" \
+  --tls "internal=$TLS_CERT:$TLS_KEY" "$@"

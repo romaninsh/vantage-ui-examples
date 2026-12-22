@@ -4,10 +4,12 @@
 # 127.0.0.1:13128, peak :13129, sales :13130). Every service has a dev network of its own, and
 # its proxy listens on that network's address alone, so no other workload reaches it (test_80).
 # Use with
-#   docker compose -f compose.yaml -f compose.dev.yaml up -d ingress dir dir-tls dir-egress \
-#     peak peak-tls peak-egress sales sales-tls sales-egress
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d ingress dir dir-egress \
+#     peak peak-egress sales sales-egress
+# The internal listeners are TLS end to end: socat forwards the bytes, the host process holds
+# the certificate.
 services:
-  # dir: public dir.pub-dir:8080 -> :18080; internal loopback :9000 (behind dir-tls) -> :18443.
+  # dir: public dir.pub-dir:8080 -> :18080; internal :8443 -> :18443.
   dir:
     build: !reset null
     image: alpine/socat:1.8.0.0
@@ -15,13 +17,13 @@ services:
       - sh
       - -c
       - |
-        socat TCP-LISTEN:9000,bind=127.0.0.1,fork,reuseaddr TCP:host.docker.internal:18443 &
+        socat TCP-LISTEN:8443,bind=$$(getent hosts dir.dir.svc.cluster.local | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18443 &
         exec socat TCP-LISTEN:8080,bind=$$(getent hosts dir.pub-dir | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18080
     ports: ["127.0.0.1:13128:3128"]
     networks:
       devhost-dir: {aliases: [dir.devhost]}
 
-  # peak: public :18081, internal :18444, hooks :18082.
+  # peak: public :18081, internal :9443 -> :18444, hooks :18082.
   peak:
     build: !reset null
     image: alpine/socat:1.8.0.0
@@ -29,14 +31,14 @@ services:
       - sh
       - -c
       - |
-        socat TCP-LISTEN:9000,bind=127.0.0.1,fork,reuseaddr TCP:host.docker.internal:18444 &
+        socat TCP-LISTEN:9443,bind=$$(getent hosts peak.peak.svc.cluster.local | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18444 &
         socat TCP-LISTEN:8081,bind=$$(getent hosts peak.hooks | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18082 &
         exec socat TCP-LISTEN:8080,bind=$$(getent hosts peak.pub-peak | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18081
     ports: ["127.0.0.1:13129:3128"]
     networks:
       devhost-peak: {aliases: [peak.devhost]}
 
-  # sales: public :18083, internal :18445.
+  # sales: public :18083, internal :9443 -> :18445.
   sales:
     build: !reset null
     image: alpine/socat:1.8.0.0
@@ -44,7 +46,7 @@ services:
       - sh
       - -c
       - |
-        socat TCP-LISTEN:9000,bind=127.0.0.1,fork,reuseaddr TCP:host.docker.internal:18445 &
+        socat TCP-LISTEN:9443,bind=$$(getent hosts sales.sales.svc.cluster.local | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18445 &
         exec socat TCP-LISTEN:8080,bind=$$(getent hosts sales.pub-sales | cut -d' ' -f1),fork,reuseaddr TCP:host.docker.internal:18083
     ports: ["127.0.0.1:13130:3128"]
     networks:

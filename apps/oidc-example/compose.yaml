@@ -199,60 +199,9 @@ services:
       int-peak: {}
       int-sales: {aliases: [sales.sales.svc.cluster.local]}
 
-  # ---- internal TLS sidecars -----------------------------------------------------------------------
-  # Each service's internal port is TLS with the cluster CA's certificate, served by a Caddy in
-  # that service's network namespace (as a mesh proxy would be in the cluster). The service itself
-  # serves its internal API in plain http on loopback (UPSTREAM). ingress/Caddyfile.internal.
-  # The caddy binary carries the net_bind_service file capability, which must stay in the
-  # bounding set for it to start at all.
-  dir-tls:
-    <<: *hardened
-    cap_add: [NET_BIND_SERVICE]
-    image: caddy:2.8-alpine
-    network_mode: "service:dir"
-    depends_on: [dir]
-    environment:
-      SERVICE: dir
-      INTERNAL_BIND: dir.dir.svc.cluster.local:8443
-      INTERNAL_HOST: dir.dir.svc.cluster.local
-      UPSTREAM: 127.0.0.1:9000
-      XDG_DATA_HOME: /tmp/data
-      XDG_CONFIG_HOME: /tmp/config
-    volumes:
-      - ./ingress/Caddyfile.internal:/etc/caddy/Caddyfile:ro
-      - ./.pki/dir:/pki:ro
-  peak-tls:
-    <<: *hardened
-    cap_add: [NET_BIND_SERVICE]
-    image: caddy:2.8-alpine
-    network_mode: "service:peak"
-    depends_on: [peak]
-    environment:
-      SERVICE: peak
-      INTERNAL_BIND: peak.peak.svc.cluster.local:9443
-      INTERNAL_HOST: peak.peak.svc.cluster.local
-      UPSTREAM: 127.0.0.1:9000
-      XDG_DATA_HOME: /tmp/data
-      XDG_CONFIG_HOME: /tmp/config
-    volumes:
-      - ./ingress/Caddyfile.internal:/etc/caddy/Caddyfile:ro
-      - ./.pki/peak:/pki:ro
-  sales-tls:
-    <<: *hardened
-    cap_add: [NET_BIND_SERVICE]
-    image: caddy:2.8-alpine
-    network_mode: "service:sales"
-    depends_on: [sales]
-    environment:
-      SERVICE: sales
-      INTERNAL_BIND: sales.sales.svc.cluster.local:9443
-      INTERNAL_HOST: sales.sales.svc.cluster.local
-      UPSTREAM: 127.0.0.1:9000
-      XDG_DATA_HOME: /tmp/data
-      XDG_CONFIG_HOME: /tmp/config
-    volumes:
-      - ./ingress/Caddyfile.internal:/etc/caddy/Caddyfile:ro
-      - ./.pki/sales:/pki:ro
+  # Each service serves its internal port over TLS itself (vantage-server `--tls`), with the
+  # certificate in TLS_CERT / TLS_KEY. It re-reads them when they change, as cert-manager renews
+  # them in place.
 
   # ---- network probes ------------------------------------------------------------------------------
   probe-ingress: {<<: *probe, network_mode: "service:ingress", depends_on: [ingress]}
@@ -270,7 +219,6 @@ services:
     build: tests
     profiles: [tests]
     depends_on: [ingress, idp-mock, gha-mock, kube-mock, dir, peak, sales,
-                 dir-tls, peak-tls, sales-tls,
                  probe-ingress, probe-dir, probe-peak, probe-sales, probe-rogue]
     environment:
       CADDY_ROOT: /caddy/caddy/pki/authorities/local/root.crt

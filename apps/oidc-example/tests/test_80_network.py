@@ -44,11 +44,10 @@ DENIED = [
     # A public listener isn't bound on the internal network.
     ("probe-peak", ("dir", "dir.dir.svc.cluster.local", 8080)),
     ("probe-sales", ("peak", "peak.peak.svc.cluster.local", 8080)),
-    # dir's other ports are its own: the plain-http internal API behind its TLS sidecar (loopback
-    # only), and anything else in its network namespace, such as a dev proxy. None of them may
-    # answer peak, sales or the ingress, even by address.
-    *[(probe, ("dir", "dir.dir.svc.cluster.local", port))
-      for probe in ("probe-peak", "probe-sales", "probe-ingress") for port in (9000, 3128)],
+    # dir's other ports are its own: anything else in its network namespace, such as a dev proxy.
+    # None of them may answer peak, sales or the ingress, even by address.
+    *[(probe, ("dir", "dir.dir.svc.cluster.local", 3128))
+      for probe in ("probe-peak", "probe-sales", "probe-ingress")],
     # dir calls nobody but the provider, GitHub and the API server.
     ("probe-dir", PEAK_INT), ("probe-dir", SALES_INT),
     # No service reaches any test hook: only the harness does.

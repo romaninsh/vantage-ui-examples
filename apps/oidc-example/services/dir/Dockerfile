@@ -5,5 +5,7 @@ COPY application.yaml /app/project/application.yaml
 COPY datasource /app/project/datasource
 COPY table /app/project/table
 COPY api /app/project/api
-ENV VANTAGE_API=public VANTAGE_PROFILE=compose
+COPY action /app/project/action
+COPY lib /app/project/lib
+ENV VANTAGE_PROFILE=compose
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
